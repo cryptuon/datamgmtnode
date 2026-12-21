@@ -2,6 +2,7 @@ import argparse
 import asyncio
 import os
 import signal
+import sys
 import logging
 from dotenv import load_dotenv
 from services.node import Node, NodeConfig, ConfigurationError
@@ -26,7 +27,7 @@ def load_config():
 
     return NodeConfig(
         blockchain_type=os.getenv('BLOCKCHAIN_TYPE', 'evm'),
-        blockchain_url=os.getenv('BLOCKCHAIN_URL', 'https://mainnet.infura.io/v3/YOUR-PROJECT-ID'),
+        blockchain_url=os.getenv('BLOCKCHAIN_URL', 'http://127.0.0.1:8545'),
         private_key=os.getenv('PRIVATE_KEY', ''),
         native_token_address=os.getenv('NATIVE_TOKEN_ADDRESS', '0x0000000000000000000000000000000000000000'),
         db_path=os.getenv('DB_PATH', './data/nodedb'),
@@ -152,7 +153,7 @@ async def main():
         logger.info("Configuration validated successfully")
     except ConfigurationError as e:
         logger.error(f"Configuration error: {e}")
-        return
+        sys.exit(2)
 
     if not config.private_key:
         logger.warning("No private key configured. Set PRIVATE_KEY in .env file.")
