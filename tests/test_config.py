@@ -17,7 +17,7 @@ class TestNodeConfigValidation:
         defaults = {
             'blockchain_type': 'evm',
             'blockchain_url': 'https://mainnet.infura.io/v3/test',
-            'private_key': 'test_private_key',
+            'private_key': '0x' + '1' * 64,
             'native_token_address': '0x0000000000000000000000000000000000000000',
             'db_path': tempfile.mkdtemp(),
             'sqlite_db_path': os.path.join(tempfile.mkdtemp(), 'test.db'),
@@ -133,6 +133,31 @@ class TestNodeConfigValidation:
         config_dict = self.get_valid_config(
             initial_peers=['http://peer1.com:8000', 'https://peer2.com:8001']
         )
+        config = NodeConfig(**config_dict)
+        assert config.validate() is True
+
+    def test_valid_host_port_peer(self):
+        config_dict = self.get_valid_config(initial_peers=['127.0.0.1:8001'])
+        config = NodeConfig(**config_dict)
+        assert config.validate() is True
+
+    def test_peer_without_port_is_rejected(self):
+        config_dict = self.get_valid_config(initial_peers=['http://peer1.example.com'])
+        config = NodeConfig(**config_dict)
+        with pytest.raises(ConfigurationError) as exc:
+            config.validate()
+        assert 'host:port' in str(exc.value)
+        assert 'peer1.example.com' in str(exc.value)
+
+    def test_invalid_private_key(self):
+        config_dict = self.get_valid_config(private_key='your_private_key_here')
+        config = NodeConfig(**config_dict)
+        with pytest.raises(ConfigurationError) as exc:
+            config.validate()
+        assert 'private_key' in str(exc.value)
+
+    def test_valid_private_key_without_0x(self):
+        config_dict = self.get_valid_config(private_key='a' * 64)
         config = NodeConfig(**config_dict)
         assert config.validate() is True
 
