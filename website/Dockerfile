@@ -4,7 +4,7 @@
 # =============================================================================
 
 # Stage 1: Build the Astro website
-FROM node:22-alpine AS website-builder
+FROM node:26-alpine AS website-builder
 
 WORKDIR /website
 
