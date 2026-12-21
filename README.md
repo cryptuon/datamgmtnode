@@ -1,5 +1,8 @@
 # DataMgmt Node
 
+[![CI](https://github.com/cryptuon/datamgmtnode/actions/workflows/ci.yml/badge.svg)](https://github.com/cryptuon/datamgmtnode/actions/workflows/ci.yml)
+[![License](https://img.shields.io/github/license/cryptuon/datamgmtnode)](LICENSE)
+
 **[🌐 Site](https://datamgmtnode.cryptuon.com/) · [📚 Docs](https://docs.cryptuon.com/datamgmtnode/) · [🗺️ Roadmap](./ROADMAP.md) · [🔬 Cryptuon Research](https://github.com/cryptuon)**
 
 Enterprise data-sharing node in Python: encrypted payloads over a Kademlia DHT, audit hashes anchored on EVM chains.
