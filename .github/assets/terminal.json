@@ -1,0 +1,29 @@
+{
+  "title": "datamgmtnode",
+  "cwd": ".",
+  "env": {
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "PYTEST_ADDOPTS": "--no-header -p no:cacheprovider -o console_output_style=classic"
+  },
+  "steps": [
+    {
+      "cmd": "# Fernet keys: PBKDF2-encrypted at rest, versioned rotation (CI test suite, offline)"
+    },
+    {
+      "cmd": "/tmp/dmn-venv/bin/python -m pytest tests/test_key_manager.py -v -k 'rotation or rest or wrong'",
+      "show": "poetry run pytest tests/test_key_manager.py -v -k 'rotation or rest or wrong'",
+      "max_lines": 14,
+      "timeout": 120
+    },
+    {
+      "cmd": "# Audit memos (event_type:sha256) on a mocked chain, and X-API-Key auth on the external API"
+    },
+    {
+      "cmd": "/tmp/dmn-venv/bin/python -m pytest tests/test_compliance_manager.py tests/test_external_api_auth.py -q",
+      "show": "poetry run pytest tests/test_compliance_manager.py tests/test_external_api_auth.py -q",
+      "max_lines": 6,
+      "timeout": 120
+    }
+  ],
+  "_note": "PYTEST_ADDOPTS only changes output formatting (no header, no percentage column) so lines fit 96 columns; venv built in /tmp from poetry.lock."
+}

@@ -32,6 +32,10 @@ record of the share is tamper-evident. It is a reference architecture for teams 
 data or for the documents behind tokenized real-world assets (RWA), without trusting one party's editable audit log.
 It is **alpha**: the building blocks work and are tested, but the full share-and-verify flow does not run end to end yet.
 
+<p align="center"><img src=".github/assets/terminal.svg" alt="Terminal session: datamgmtnode key-manager and compliance tests passing" width="860"></p>
+
+<sub>Recorded from the real test suite (`.github/assets/terminal.json`). The key-rotation tests cover `KeyManager` itself; the node does not use rotation yet ([#25](https://github.com/cryptuon/datamgmtnode/issues/25)).</sub>
+
 ## Status (December 2026)
 
 **Works today** (unit tests run in CI on Python 3.11 and 3.12):
