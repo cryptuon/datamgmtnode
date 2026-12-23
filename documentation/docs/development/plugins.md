@@ -14,84 +14,67 @@ Plugins can:
 
 ## Plugin Structure
 
-Plugins are Python modules placed in the `plugins/` directory. Each plugin follows a naming convention:
+Plugins are Python modules placed in the configured plugin directory (`PLUGIN_DIR`, default `./plugins`). Each plugin module exposes its plugin class in one of these ways:
+
+- Define a module-level `PLUGIN_CLASS` attribute pointing to the class (recommended when you want an explicit name).
+- Define a class whose name is the CamelCase form of the module name (for example `hello_plugin.py` defines `HelloPlugin`).
 
 ```
 plugins/
-├── __init__.py
+├── hello_plugin.py      # Class: HelloPlugin (or PLUGIN_CLASS = HelloPlugin)
 ├── audit_plugin.py      # Class: AuditPlugin
-├── backup_plugin.py     # Class: BackupPlugin
-└── notify_plugin.py     # Class: NotifyPlugin
+└── backup_plugin.py     # Class: BackupPlugin
 ```
 
 ### Naming Convention
 
-| File Name | Expected Class Name |
+| File Name | Resolved class name |
 |-----------|---------------------|
-| `example_plugin.py` | `Example_pluginPlugin` |
-| `audit_plugin.py` | `Audit_pluginPlugin` |
-| `custom_plugin.py` | `Custom_pluginPlugin` |
+| `hello_plugin.py` | `HelloPlugin` |
+| `audit_plugin.py` | `AuditPlugin` |
+| `custom_report_plugin.py` | `CustomReportPlugin` |
 
 !!! note
-    The class name is derived from the filename: capitalize the module name and append `Plugin`.
+    `PluginManager` loads `.py` files from `PLUGIN_DIR` by file path (not by importing a `plugins` package from `sys.path`). If `PLUGIN_DIR` does not exist, plugin loading is skipped. A failure in one plugin is logged and does not prevent other plugins from loading or shutting down.
 
 ## Creating a Plugin
 
 ### Basic Plugin Template
 
 ```python
-# plugins/example_plugin.py
+# plugins/hello_plugin.py
 import logging
+
+from services.plugin_manager import Plugin
 
 logger = logging.getLogger(__name__)
 
 
-class Example_pluginPlugin:
+class HelloPlugin(Plugin):
     """Example plugin for DataMgmt Node.
 
     This plugin demonstrates the basic structure and available hooks.
     """
 
-    def __init__(self, node):
-        """Initialize the plugin.
-
-        Args:
-            node: The Node instance, providing access to all services.
-        """
-        self.node = node
-        self.name = "Example Plugin"
-        self.version = "1.0.0"
+    name = "Hello Plugin"
+    version = "1.0.0"
 
     def initialize(self):
-        """Called when the plugin is loaded.
-
-        Use this to:
-        - Set up resources
-        - Register event handlers
-        - Initialize connections
-        """
-        logger.info(f"{self.name} v{self.version} initialized")
+        """Called when the plugin is loaded."""
+        logger.info("%s v%s initialized", self.name, self.version)
 
         # Example: Subscribe to events
-        self.node.event_bus.subscribe(
-            EventType.DATA_SHARED,
-            self.on_data_shared
-        )
+        # from datamgmtnode.dashboard.event_bus import EventType
+        # self.node.event_bus.subscribe(EventType.DATA_SHARED, self.on_data_shared)
 
     def shutdown(self):
-        """Called when the node is stopping.
-
-        Use this to:
-        - Clean up resources
-        - Close connections
-        - Save state
-        """
-        logger.info(f"{self.name} shutting down")
+        """Called when the node is stopping."""
+        logger.info("%s shutting down", self.name)
 
     async def on_data_shared(self, event):
         """Handle data shared events."""
-        data_hash = event.data.get('data_hash')
-        logger.info(f"Data shared: {data_hash[:16]}...")
+        data_hash = event.data.get("data_hash", "")
+        logger.info("Data shared: %s...", data_hash[:16])
 ```
 
 ### Accessing Node Services
@@ -99,9 +82,8 @@ class Example_pluginPlugin:
 Plugins have full access to the node instance:
 
 ```python
-class My_pluginPlugin:
-    def __init__(self, node):
-        self.node = node
+class MyPlugin(Plugin):
+    # self.node is provided by Plugin.__init__
 
     def initialize(self):
         # Access blockchain interface
@@ -148,11 +130,11 @@ from datamgmtnode.dashboard.event_bus import EventType, Event
 logger = logging.getLogger(__name__)
 
 
-class Audit_pluginPlugin:
+class AuditPlugin(Plugin):
     """Audit logging plugin for compliance tracking."""
 
     def __init__(self, node):
-        self.node = node
+        super().__init__(node)
         self.audit_file = Path(node.config.data_dir) / 'audit.log'
 
     def initialize(self):
@@ -203,13 +185,13 @@ from datamgmtnode.dashboard.event_bus import EventType, Event
 logger = logging.getLogger(__name__)
 
 
-class Webhook_pluginPlugin:
+class WebhookPlugin(Plugin):
     """Send webhook notifications for important events."""
 
     WEBHOOK_URL = "https://hooks.example.com/notify"
 
     def __init__(self, node):
-        self.node = node
+        super().__init__(node)
         self.session = None
 
     def initialize(self):
@@ -267,7 +249,7 @@ import re
 logger = logging.getLogger(__name__)
 
 
-class Validation_pluginPlugin:
+class ValidationPlugin(Plugin):
     """Validate data before sharing."""
 
     # Patterns to block (PII, secrets, etc.)
@@ -279,7 +261,7 @@ class Validation_pluginPlugin:
     ]
 
     def __init__(self, node):
-        self.node = node
+        super().__init__(node)
         self._original_share = None
 
     def initialize(self):
@@ -339,9 +321,9 @@ import json
 from pathlib import Path
 
 
-class Configurable_pluginPlugin:
+class ConfigurablePlugin(Plugin):
     def __init__(self, node):
-        self.node = node
+        super().__init__(node)
         self.config = self._load_config()
 
     def _load_config(self):
