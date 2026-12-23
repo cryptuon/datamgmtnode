@@ -52,7 +52,7 @@ class ExternalAPI:
             logger.warning(f"Validation error: {e.message} (field: {e.field})")
             return aiohttp.web.json_response(
                 {'error': e.message, 'field': e.field},
-                status=422
+                status=e.status
             )
         except aiohttp.web.HTTPException:
             raise
@@ -79,6 +79,8 @@ class ExternalAPI:
         # Parse and validate request
         try:
             data = await request.json()
+        except aiohttp.web.HTTPRequestEntityTooLarge:
+            raise ValidationError("Request body too large", status=413)
         except Exception:
             raise ValidationError("Invalid JSON body")
 

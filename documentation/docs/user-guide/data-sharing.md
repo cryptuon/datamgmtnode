@@ -22,7 +22,7 @@ curl -X POST http://localhost:8081/share_data \
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `data` | string | Yes | Data to share (max 1MB) |
+| `data` | string | Yes | Data to share (max 5,039 UTF-8 bytes) |
 | `recipient` | string | Yes | Ethereum address of recipient |
 | `payment_token` | string | No | Token contract address |
 | `payment_amount` | integer | No | Payment amount in wei |
@@ -235,7 +235,7 @@ assert response.json()["verified"] == True
 
 ### Validation Errors
 
-Invalid requests return 422 with details:
+Oversized data returns 413. Other validation errors return 422 with details:
 
 ```json
 {
@@ -279,8 +279,8 @@ Exceeded rate limits return 429:
 
 ### Data Size
 
-- Keep individual data shares under 1MB
-- For larger data, consider chunking or storing references
+- Limit each share to 5,039 UTF-8 bytes before encryption. Check with `len(data.encode("utf-8"))` in Python.
+- Automatic chunking is not supported. For larger data, consider sharing a reference.
 
 ### Security
 

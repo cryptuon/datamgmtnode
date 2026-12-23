@@ -11,6 +11,33 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 
+# rpcudp 5.0.1 limits the packed [method, args] to 8192 bytes. Kademlia
+# 2.2.3 STORE uses two array headers, "store", two 20-byte SHA-1 digests
+# (bin8) and a str16 header for the JSON value.
+MAX_RPC_SIZE = 8192
+_STORE_OVERHEAD = 2 + 6 + 2 * (2 + 20) + 3
+MAX_NODE_ID_LENGTH = 100
+
+
+def _share_payload(data_hash: str, encrypted_data: str, node_id: str, timestamp: float) -> str:
+    return json.dumps({
+        'hash': data_hash,
+        'data': encrypted_data,
+        'node_id': node_id,
+        'timestamp': timestamp
+    })
+
+
+# JSON escapes each non-BMP character as two six-byte surrogates. Reserve
+# the longest allowed ID and an 18-character fractional Unix timestamp.
+_ENVELOPE_SIZE = len(_share_payload('0' * 64, '', '\U0010ffff' * MAX_NODE_ID_LENGTH, 1234567890.1234567))
+_TOKEN_BUDGET = MAX_RPC_SIZE - _STORE_OVERHEAD - _ENVELOPE_SIZE
+# Each four base64 characters carry three bytes. Fernet adds version,
+# timestamp, IV and HMAC, then ciphertext in whole blocks with >=1 pad byte.
+_CIPHERTEXT_BUDGET = _TOKEN_BUDGET // 4 * 3 - (1 + 8 + 16 + 32)
+MAX_DATA_SIZE = _CIPHERTEXT_BUDGET // 16 * 16 - 1
+
+
 @dataclass
 class PeerInfo:
     """Information about a peer node."""
@@ -415,12 +442,7 @@ class P2PNetwork:
 
         encrypted_data = self.node.encrypt_data(data)
 
-        payload = json.dumps({
-            'hash': data_hash,
-            'data': encrypted_data,
-            'node_id': self.node.config.node_id,
-            'timestamp': time.time()
-        })
+        payload = _share_payload(data_hash, encrypted_data, self.node.config.node_id, time.time())
 
         await self.server.set(data_hash, payload)
         logger.info(f"Data stored in DHT: {data_hash[:16]}...")
