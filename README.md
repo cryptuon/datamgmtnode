@@ -48,7 +48,7 @@ It is **alpha**: the building blocks work and are tested, but the full share-and
 **Known gaps** (help welcome):
 
 - `share_data` rejects requests on a fresh node because the authorization model is unfinished ([#4](https://github.com/cryptuon/datamgmtnode/issues/4)).
-- `verify_data` cannot confirm a share yet, and history lookups only scan the latest 1,000 blocks ([#6](https://github.com/cryptuon/datamgmtnode/issues/6)).
+- `verify_data` and compliance history only scan the latest 1,000 blocks.
 - The dashboard API (port 8082) has no authentication; keep it off public networks ([#5](https://github.com/cryptuon/datamgmtnode/issues/5)).
 - The payment flow and custom-token issuance are incomplete; `contracts/ERC20Token.json` has empty bytecode ([#8](https://github.com/cryptuon/datamgmtnode/issues/8), [#9](https://github.com/cryptuon/datamgmtnode/issues/9)).
 
@@ -87,10 +87,10 @@ sequenceDiagram
     D->>K: encrypt with node's own Fernet key
     D-->>D: DHT set(hash, ciphertext)
     N->>CM: record_compliance_event(data_share)
-    CM->>E: tx memo data_share:sha256 to zero address
+    CM->>E: tx memo data_share:data_hash:event_hash to zero address
     E-->>N: compliance tx hash
     N-->>C: tx hash
-    Note over C,E: verify_data scans the last 1,000 blocks and cannot confirm shares yet (issue 6)
+    Note over C,E: verify_data checks for the data hash in the last 1,000 blocks
     Note over N,K: Recipient decryption via key exchange is planned (issue 7)
 ```
 
@@ -105,13 +105,13 @@ The dashboard API (`api/dashboard_api.py`, REST and WebSocket), the Vue dashboar
 |---|---|---|
 | Kademlia DHT P2P network: peer persistence, health checks, peer exchange, re-bootstrap | ✅ works | [`network/p2p_network.py`](datamgmtnode/network/p2p_network.py) |
 | Fernet encryption of DHT payloads; keys PBKDF2-HMAC-SHA256 (480,000 iterations) encrypted at rest | ✅ works | [`services/key_manager.py`](datamgmtnode/services/key_manager.py) |
-| On-chain audit memo (`event_type:sha256`) on any EVM chain | ✅ works | [`services/compliance_manager.py`](datamgmtnode/services/compliance_manager.py) |
+| On-chain audit memo on any EVM chain | ✅ works | [`services/compliance_manager.py`](datamgmtnode/services/compliance_manager.py) |
 | Internal, external (API key) and dashboard APIs with validation and rate limiting | ✅ works | [`datamgmtnode/api/`](datamgmtnode/api) |
 | Terminal UI (`--tui`) and Vue 3 web dashboard | ✅ works | [`datamgmtnode/tui/`](datamgmtnode/tui), [`web/`](web) |
 | LevelDB (via `plyvel`) and SQLite local storage | ✅ works | [`services/data_manager.py`](datamgmtnode/services/data_manager.py) |
 | Plugin system | ✅ works | [`services/plugin_manager.py`](datamgmtnode/services/plugin_manager.py) |
 | End-to-end `share_data` on a fresh node | 🚧 in progress | [#4](https://github.com/cryptuon/datamgmtnode/issues/4) |
-| `verify_data` confirmation of a share | 🚧 in progress | [#6](https://github.com/cryptuon/datamgmtnode/issues/6) |
+| `verify_data` lookup of a recent share memo | ✅ works | [API endpoints](#api-endpoints) |
 | Recipient decryption and encrypted local storage | 🚧 in progress | [#7](https://github.com/cryptuon/datamgmtnode/issues/7) |
 | Dashboard API authentication | 🚧 in progress | [#5](https://github.com/cryptuon/datamgmtnode/issues/5) |
 | Key rotation wired into the node | 🚧 in progress | [#25](https://github.com/cryptuon/datamgmtnode/issues/25) |
@@ -236,8 +236,17 @@ Internal API (`localhost:8080`):
 External API (`0.0.0.0:8081`; all data endpoints require the `X-API-Key` header to match `API_KEY`):
 
 - `POST /share_data`: encrypt and share data across the P2P network
-- `GET /verify_data/{data_hash}`: verify the integrity of shared data (see [#6](https://github.com/cryptuon/datamgmtnode/issues/6))
+- `GET /verify_data/{data_hash}`: look up a recent share memo by payload hash
 - `GET /compliance_history`: recent on-chain compliance/audit events
+
+Each share writes a UTF-8 memo `data_share:<data_hash>:<event_hash>` to the zero address.
+The payload hash is visible on-chain. The event hash is the lowercase SHA-256 hex digest of the
+UTF-8 bytes of `json.dumps(event_data, sort_keys=True, separators=(",", ":"), ensure_ascii=True)`.
+The event contains `data_hash`, `recipient`, `payment_tx_hash` (or `null`) and `timestamp`.
+
+`verified: true` means a matching memo was found. This lookup does not authenticate the sender
+or check the payload contents. Older `data_share:<event_hash>` memos remain visible in history
+but lack the payload hash needed for lookup.
 
 Full reference: [API docs](https://docs.cryptuon.com/datamgmtnode/user-guide/api-reference/).
 

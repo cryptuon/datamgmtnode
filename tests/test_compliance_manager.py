@@ -1,10 +1,15 @@
+import hashlib
+import json
 import pytest
 import sys
 import os
-from unittest.mock import Mock, MagicMock
+from unittest.mock import Mock
+from web3 import Web3
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'datamgmtnode'))
 
+from api.dashboard_api import DashboardAPI
+from api.external_api import ExternalAPI
 from services.compliance_manager import ComplianceManager
 
 
@@ -41,6 +46,47 @@ class TestComplianceManager:
         assert 'from' in tx_data
         assert 'to' in tx_data
         assert 'data' in tx_data
+
+    @pytest.mark.asyncio
+    async def test_verify_data_round_trip(self, compliance_manager, mock_blockchain):
+        data_hash = 'ab' * 32
+        event = {'timestamp': 123, 'recipient': '0xUser', 'data_hash': data_hash,
+                 'payment_tx_hash': None}
+        compliance_manager.record_compliance_event('data_share', event)
+        tx = mock_blockchain.send_transaction.call_args.args[0]
+        mock_blockchain.w3.eth.get_block.return_value = {
+            'number': 1,
+            'transactions': [{'to': tx['to'], 'input': bytes.fromhex(tx['data'][2:]),
+                              'hash': b'abc'}]
+        }
+
+        node = Mock(compliance_manager=compliance_manager)
+        request = Mock(match_info={'data_hash': data_hash})
+        response = await ExternalAPI(node).verify_data(request)
+        assert json.loads(response.text)['verified'] is True
+        response = await DashboardAPI(node, Mock())._handle_verify_data(request)
+        assert json.loads(response.text)['verified'] is True
+        assert not compliance_manager.verify_compliance('data_share', 'cd' * 32)
+
+        canonical = (f'{{"data_hash":"{data_hash}","payment_tx_hash":null,'
+                     '"recipient":"0xUser","timestamp":123}')
+        digest = hashlib.sha256(canonical.encode()).hexdigest()
+        assert Web3.to_text(hexstr=tx['data']) == f'data_share:{data_hash}:{digest}'
+        assert compliance_manager.verify_compliance('data_share', dict(reversed(event.items())))
+        assert compliance_manager.get_compliance_history()[0]['hash'] == digest
+
+    def test_legacy_share_digest_is_not_a_data_hash(self, compliance_manager, mock_blockchain):
+        digest = 'ab' * 32
+        mock_blockchain.w3.eth.get_block.return_value = {
+            'number': 1,
+            'transactions': [{
+                'to': '0x' + '0' * 40,
+                'input': Web3.to_hex(text=f'data_share:{digest}'),
+                'hash': b'abc'
+            }]
+        }
+        assert not compliance_manager.verify_compliance('data_share', digest)
+        assert compliance_manager.get_compliance_history()[0]['hash'] == digest
 
     def test_update_blockchain_interface(self, compliance_manager):
         """Test updating blockchain interface."""
