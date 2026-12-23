@@ -257,7 +257,7 @@ curl -H "X-API-Key: your-api-key" http://localhost:8081/share_data
 |-------|-------------|---------|
 | `address` | 0x + 40 hex chars | `0x742d35Cc6634C0532925a3b844Bc9e7595f1dE01` |
 | `amount` | Positive integer | `1000000000000000000` |
-| `data` | Max 1MB string | Any string < 1MB |
+| `data` | Max 5,039 UTF-8 bytes (413 if exceeded) | `"hello"` |
 | `data_hash` | 64 hex chars | SHA-256 hash |
 
 ## Data Operations

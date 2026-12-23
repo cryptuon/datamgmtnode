@@ -2,6 +2,7 @@ import re
 import logging
 from typing import Any, Optional
 from dataclasses import dataclass
+from network.p2p_network import MAX_DATA_SIZE
 
 logger = logging.getLogger(__name__)
 
@@ -9,16 +10,16 @@ logger = logging.getLogger(__name__)
 ETH_ADDRESS_PATTERN = re.compile(r'^0x[a-fA-F0-9]{40}$')
 
 # Maximum sizes
-MAX_DATA_SIZE = 1024 * 1024  # 1MB
 MAX_STRING_LENGTH = 10000
 
 
 class ValidationError(Exception):
     """Raised when request validation fails."""
 
-    def __init__(self, message: str, field: str = None):
+    def __init__(self, message: str, field: str = None, status: int = 422):
         self.message = message
         self.field = field
+        self.status = status
         super().__init__(message)
 
 
@@ -86,8 +87,8 @@ def validate_data(data: Any, field_name: str = "data") -> str:
     if len(data) == 0:
         raise ValidationError(f"{field_name} cannot be empty", field_name)
 
-    if len(data) > MAX_DATA_SIZE:
-        raise ValidationError(f"{field_name} exceeds maximum size of {MAX_DATA_SIZE} bytes", field_name)
+    if len(data.encode("utf-8")) > MAX_DATA_SIZE:
+        raise ValidationError(f"{field_name} exceeds maximum size of {MAX_DATA_SIZE} bytes", field_name, status=413)
 
     return data
 

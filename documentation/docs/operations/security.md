@@ -208,7 +208,7 @@ All inputs are validated before processing:
 |-------|------------|
 | Ethereum Address | Regex: `^0x[a-fA-F0-9]{40}$` |
 | Amount | Integer > 0, < 10^30 |
-| Data | String, max 1MB |
+| Data | String, max 5,039 UTF-8 bytes |
 | Hash | 64 hex characters |
 
 ### Protection Against

@@ -13,7 +13,7 @@ from services.compliance_manager import ComplianceManager
 from services.authorisation import AuthorizationModule
 from services.plugin_manager import PluginManager
 from services.key_manager import KeyManager
-from network.p2p_network import P2PNetwork
+from network.p2p_network import MAX_DATA_SIZE, MAX_NODE_ID_LENGTH, P2PNetwork
 from api.internal_api import InternalAPI
 from api.external_api import ExternalAPI
 from api.dashboard_api import DashboardAPI
@@ -76,8 +76,8 @@ class NodeConfig:
         # Validate node_id
         if not self.node_id or not isinstance(self.node_id, str):
             errors.append("node_id is required and must be a string")
-        elif len(self.node_id) > 100:
-            errors.append("node_id must be 100 characters or less")
+        elif len(self.node_id) > MAX_NODE_ID_LENGTH:
+            errors.append(f"node_id must be {MAX_NODE_ID_LENGTH} characters or less")
 
         # Validate paths - create directories if they don't exist
         for path_name, path_val in [('db_path', self.db_path), ('data_dir', self.data_dir)]:
@@ -276,6 +276,9 @@ class Node:
         return self.config.native_token_address
     
     async def share_data(self, data, recipient, payment_token=None, payment_amount=None):
+        if len(str(data).encode("utf-8")) > MAX_DATA_SIZE:
+            raise ValueError(f"data exceeds maximum size of {MAX_DATA_SIZE} bytes")
+
         data_hash = self._hash_data(data)
 
         if not self.authorization_module.authorize_transfer(data_hash, self.config.node_signature, self.config.node_id):
