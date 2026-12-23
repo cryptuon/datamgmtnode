@@ -38,8 +38,11 @@ class ComplianceManager:
         for i in range(latest_block['number'], max(0, latest_block['number'] - 1000), -1):
             block = self.blockchain.w3.eth.get_block(i, full_transactions=True)
             for tx in block['transactions']:
-                if tx['to'] == '0x' + '0' * 40 and tx['input'].startswith('0x'):
-                    event_data = self.blockchain.w3.to_text(tx['input'])
+                if tx['to'] == '0x' + '0' * 40:
+                    try:
+                        event_data = self.blockchain.w3.to_text(tx['input'])
+                    except UnicodeDecodeError:
+                        continue
                     if ':' in event_data:
                         event_type, event_hash = event_data.split(':', 1)
                         if filters is None or event_type in filters:
@@ -47,6 +50,6 @@ class ComplianceManager:
                                 'type': event_type,
                                 'hash': event_hash,
                                 'block': i,
-                                'tx_hash': tx['hash'].hex()
+                                'tx_hash': self.blockchain.w3.to_hex(tx['hash'])
                             })
         return events

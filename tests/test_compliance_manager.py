@@ -2,6 +2,8 @@ import pytest
 import sys
 import os
 from unittest.mock import Mock, MagicMock
+from hexbytes import HexBytes
+from web3 import Web3
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'datamgmtnode'))
 
@@ -66,6 +68,23 @@ class TestComplianceManager:
         history = compliance_manager.get_compliance_history()
 
         assert history == []
+
+    def test_get_compliance_history_web3_transaction(self, compliance_manager, mock_blockchain):
+        mock_blockchain.w3.to_text = Web3.to_text
+        mock_blockchain.w3.to_hex = Web3.to_hex
+        tx = {
+            'to': '0x' + '0' * 40,
+            'input': HexBytes(b'data_share:abc123'),
+            'hash': HexBytes(b'\x12' * 32),
+        }
+        binary_tx = dict(tx, input=HexBytes(b'\xff'))
+        mock_blockchain.w3.eth.get_block.return_value = {
+            'number': 1, 'transactions': [binary_tx, tx],
+        }
+
+        assert compliance_manager.get_compliance_history() == [{
+            'type': 'data_share', 'hash': 'abc123', 'block': 1, 'tx_hash': '0x' + '12' * 32,
+        }]
 
     def test_get_compliance_history_with_filters(self, compliance_manager):
         """Test getting compliance history with filters."""
