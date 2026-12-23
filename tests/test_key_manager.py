@@ -14,6 +14,29 @@ from services.key_manager import KeyManager
 class TestKeyManager:
     """Tests for KeyManager secure key storage."""
 
+    def test_missing_master_password(self, tmp_path, monkeypatch):
+        monkeypatch.delenv('KEY_MASTER_PASSWORD', raising=False)
+        monkeypatch.delenv('ALLOW_INSECURE_DEV_KEYS', raising=False)
+
+        with pytest.raises(ValueError, match='KEY_MASTER_PASSWORD'):
+            KeyManager(str(tmp_path))
+
+    def test_disabled_dev_keys_with_empty_password(self, tmp_path, monkeypatch):
+        monkeypatch.setenv('KEY_MASTER_PASSWORD', '')
+        monkeypatch.setenv('ALLOW_INSECURE_DEV_KEYS', '0')
+
+        with pytest.raises(ValueError, match='KEY_MASTER_PASSWORD'):
+            KeyManager(str(tmp_path))
+
+    def test_dev_opt_in_opens_legacy_keys(self, tmp_path, monkeypatch):
+        monkeypatch.delenv('KEY_MASTER_PASSWORD', raising=False)
+        monkeypatch.setenv('ALLOW_INSECURE_DEV_KEYS', '1')
+        legacy = KeyManager(str(tmp_path), master_password='default-insecure-password')
+        encrypted = legacy.initialize().encrypt(b'test')
+
+        cipher = KeyManager(str(tmp_path)).initialize()
+        assert cipher.decrypt(encrypted) == b'test'
+
     def test_init_creates_keys_file(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             manager = KeyManager(tmpdir, master_password='test_password')

@@ -110,6 +110,7 @@ class NodeConfig:
 class Node:
     def __init__(self, config, enable_dashboard: bool = True):
         self.config = config
+        self.key_manager = KeyManager(config.data_dir)
         self.blockchain_interface = self._init_blockchain_interface()
         self.db_connection = self._init_database()
         self.data_manager = DataManager(config.db_path)
@@ -136,7 +137,6 @@ class Node:
         self._status_update_task = None
 
         # Initialize secure key management
-        self.key_manager = KeyManager(config.data_dir)
         self.cipher_suite = self.key_manager.initialize()
         logger.info(f"Encryption key initialized (version {self.key_manager.current_version})")
 

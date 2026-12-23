@@ -56,7 +56,7 @@ It is **alpha**: the building blocks work and are tested, but the full share-and
 
 - Payloads are encrypted with the **sending node's own key**, and there is no key exchange yet, so a recipient cannot decrypt what it receives ([#7](https://github.com/cryptuon/datamgmtnode/issues/7)).
 - The node's local LevelDB copy of shared data is stored **in plaintext**; only the DHT copy is encrypted ([#7](https://github.com/cryptuon/datamgmtnode/issues/7)).
-- Without `KEY_MASTER_PASSWORD`, keys on disk fall back to a hard-coded default password ([#10](https://github.com/cryptuon/datamgmtnode/issues/10)).
+- With `ALLOW_INSECURE_DEV_KEYS=1` and no `KEY_MASTER_PASSWORD`, keys on disk use a public default password ([#10](https://github.com/cryptuon/datamgmtnode/issues/10)).
 - `KeyManager` stores versioned keys, but rotation is not wired into the node and the node encrypts with the current key directly; rotating today would orphan existing data ([#25](https://github.com/cryptuon/datamgmtnode/issues/25)).
 - The on-chain memo is a plain SHA-256 of the payload (no salt), and the same hash is the public DHT key. Anyone can fetch the ciphertext by hash, and anyone who can guess a low-entropy payload can confirm it against the chain.
 - Fernet is AES-128-CBC with HMAC-SHA256. There is no HSM or KMS integration; keys live on the node's disk.
@@ -195,7 +195,9 @@ See the [org-wide contributors wall](https://github.com/cryptuon/.github/blob/ma
 
 ### Configuration
 
-Configuration is loaded from environment variables. Copy the template with `cp .env.example .env`. Key settings:
+Configuration is loaded from environment variables. Copy the template with `cp .env.example .env` and set `KEY_MASTER_PASSWORD` before starting the node. Startup fails if the password is missing or empty.
+
+For local development only, set `ALLOW_INSECURE_DEV_KEYS=1` and leave `KEY_MASTER_PASSWORD` empty to use the public default password. This also opens older key files created with that default. A configured password always takes precedence.
 
 ```bash
 # Security: protects encryption keys at rest
@@ -250,7 +252,7 @@ Add a Python module to `plugins/` exposing a `<Name>Plugin` class; `services/plu
 
 - Store `PRIVATE_KEY` and `KEY_MASTER_PASSWORD` in a secrets manager or HSM; never commit them. See [`ROADMAP.md`](ROADMAP.md#cheapest-path-to-production) for key-management guidance.
 - Serve all API endpoints over HTTPS in production. Set `API_KEY` for the external API, and do not expose the dashboard API (port 8082) until it has authentication ([#5](https://github.com/cryptuon/datamgmtnode/issues/5)).
-- Set `KEY_MASTER_PASSWORD`; without it, keys fall back to a built-in default password ([#10](https://github.com/cryptuon/datamgmtnode/issues/10)).
+- Keep `ALLOW_INSECURE_DEV_KEYS` unset outside local development.
 - Do not rotate keys on a node holding data you need ([#25](https://github.com/cryptuon/datamgmtnode/issues/25)).
 - Keep dependencies patched; run a security audit before handling real regulated data.
 

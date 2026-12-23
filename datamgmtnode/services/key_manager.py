@@ -26,7 +26,12 @@ class KeyManager:
         self._cipher_suites: dict[int, Fernet] = {}
 
         if not self._master_password:
-            logger.warning("No master password set - keys will be stored with default protection")
+            if os.getenv('ALLOW_INSECURE_DEV_KEYS') != '1':
+                raise ValueError(
+                    "KEY_MASTER_PASSWORD is required. For local development only, "
+                    "set ALLOW_INSECURE_DEV_KEYS=1 to use the insecure default password."
+                )
+            logger.warning("Using the insecure default key password for development")
             self._master_password = 'default-insecure-password'
 
     def initialize(self) -> Fernet:
