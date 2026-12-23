@@ -12,9 +12,11 @@ class EVMBlockchainInterface(BlockchainInterface):
         self.contracts_dir = contracts_dir or './contracts'
         self.w3 = None
         self.account = None
+        self._chain_id = None
         self._contract_abis = {}  # Cache for contract ABIs
 
     def connect(self):
+        self._chain_id = None
         self.w3 = Web3(Web3.HTTPProvider(self.network_url))
         self.account = Account.from_key(self.private_key)
         return self.w3.is_connected()
@@ -22,18 +24,30 @@ class EVMBlockchainInterface(BlockchainInterface):
     def disconnect(self):
         self.w3 = None
         self.account = None
+        self._chain_id = None
 
     def get_balance(self, address):
         return self.w3.eth.get_balance(address)
 
     def send_transaction(self, transaction):
         """Send a transaction and return the transaction hash."""
-        # Ensure transaction has required fields
+        if self._chain_id is None:
+            self._chain_id = self.w3.eth.chain_id
+        if transaction.setdefault('chainId', self._chain_id) != self._chain_id:
+            raise ValueError("Transaction chainId does not match the connected chain")
+
         if 'nonce' not in transaction:
             transaction['nonce'] = self.w3.eth.get_transaction_count(self.account.address)
         if 'gas' not in transaction:
             transaction['gas'] = self.w3.eth.estimate_gas(transaction)
-        if 'gasPrice' not in transaction and 'maxFeePerGas' not in transaction:
+        base_fee = self.w3.eth.get_block('latest').get('baseFeePerGas')
+        if base_fee is not None:
+            transaction.pop('gasPrice', None)
+            transaction['type'] = 2
+            if 'maxPriorityFeePerGas' not in transaction:
+                transaction['maxPriorityFeePerGas'] = self.w3.eth.max_priority_fee
+            transaction.setdefault('maxFeePerGas', 2 * base_fee + transaction['maxPriorityFeePerGas'])
+        elif 'gasPrice' not in transaction and 'maxFeePerGas' not in transaction:
             transaction['gasPrice'] = self.w3.eth.gas_price
 
         signed_txn = self.w3.eth.account.sign_transaction(transaction, self.private_key)
