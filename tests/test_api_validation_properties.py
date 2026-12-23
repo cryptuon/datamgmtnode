@@ -1,6 +1,7 @@
 from hypothesis import given, strategies as st
 
 from datamgmtnode.api.validation import (
+    MAX_DATA_SIZE,
     ValidationError,
     ValidatedShareDataRequest,
     ValidatedTransferRequest,
@@ -59,7 +60,7 @@ def test_validate_data(value):
     except ValidationError:
         return
     assert isinstance(result, str)
-    assert 0 < len(result) <= 1024 * 1024
+    assert 0 < len(result.encode("utf-8")) <= MAX_DATA_SIZE
 
 
 @given(JSON_VALUES)

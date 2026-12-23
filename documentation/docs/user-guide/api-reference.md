@@ -259,7 +259,7 @@ POST /share_data
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `data` | string | Yes | Data to share (max 1MB) |
+| `data` | string | Yes | Data to share (max 5,039 UTF-8 bytes) |
 | `recipient` | string | Yes | Recipient Ethereum address |
 | `payment_token` | string | No | Payment token address |
 | `payment_amount` | integer | No | Payment amount in wei |
@@ -441,6 +441,10 @@ Returned by `P2PNetwork.get_connected_peers` /
 ## Error Responses
 
 All APIs use consistent error responses:
+
+### Payload Too Large (413)
+
+The `data` field accepts up to 5,039 UTF-8 bytes before encryption. This leaves room for Fernet encryption and metadata in the 8,192-byte DHT request. Oversized shares are rejected before payment, storage or compliance recording.
 
 ### Validation Error (422)
 
