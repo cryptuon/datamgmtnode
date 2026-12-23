@@ -36,6 +36,11 @@ class TestNodeConfigValidation:
         config = NodeConfig(**config_dict)
         assert config.validate() is True
 
+    def test_default_node_id_warns(self, caplog):
+        config = NodeConfig(**self.get_valid_config(node_id='node1'))
+        assert config.validate() is True
+        assert 'NODE_ID' in caplog.text and 'node1' in caplog.text
+
     def test_invalid_blockchain_type(self):
         config_dict = self.get_valid_config(blockchain_type='solana')
         config = NodeConfig(**config_dict)

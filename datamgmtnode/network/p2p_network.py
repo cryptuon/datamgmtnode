@@ -258,19 +258,17 @@ class P2PNetwork:
 
     async def _check_peer_health(self, host: str, port: int, peer_info: PeerInfo):
         """Check health of a single peer by pinging it."""
-        start_time = time.time()
+        start_time = time.monotonic()
 
         try:
-            # Try to connect and query the peer
-            test_server = Server()
-            await asyncio.wait_for(
-                test_server.bootstrap([(host, port)]),
-                timeout=5.0
-            )
-            test_server.stop()
+            # Kademlia handles the ping timeout and returns None on failure.
+            remote = await self.server.bootstrap_node((host, port))
+            if remote is None or remote.id == self.server.node.id:
+                peer_info.failures += 1
+                return
 
-            # Success
-            latency = (time.time() - start_time) * 1000
+            latency = (time.monotonic() - start_time) * 1000
+            peer_info.node_id = remote.id.hex()
             peer_info.last_seen = time.time()
             peer_info.latency_ms = latency
             peer_info.successes += 1
@@ -310,13 +308,10 @@ class P2PNetwork:
                     self._known_peers[key] = PeerInfo(
                         host=node.ip,
                         port=node.port,
-                        node_id=node.id.hex() if node.id else None,
-                        last_seen=time.time()
+                        node_id=node.id.hex() if node.id else None
                     )
-                else:
-                    self._known_peers[key].last_seen = time.time()
-                    if node.id:
-                        self._known_peers[key].node_id = node.id.hex()
+                elif node.id:
+                    self._known_peers[key].node_id = node.id.hex()
 
     # =========================================================================
     # PEER EXCHANGE
@@ -337,13 +332,10 @@ class P2PNetwork:
         # Store our peer list in DHT for others to discover
         peer_list = self._get_shareable_peer_list()
 
-        if not peer_list:
-            return
-
         try:
-            # Store under a well-known key derived from our node ID
-            exchange_key = f"peers:{self.node.config.node_id}"
-            await self.server.set(exchange_key, json.dumps(peer_list))
+            if peer_list:
+                exchange_key = f"peers:{self.server.node.id.hex()}"
+                await self.server.set(exchange_key, json.dumps(peer_list))
 
             # Try to fetch peer lists from known nodes
             await self._fetch_peer_lists()
@@ -378,31 +370,42 @@ class P2PNetwork:
 
                 if data:
                     peer_list = json.loads(data)
-                    self._merge_peer_list(peer_list)
+                    await self._merge_peer_list(peer_list)
 
             except (asyncio.TimeoutError, json.JSONDecodeError):
                 pass
             except Exception as e:
                 logger.debug(f"Failed to fetch peers from {host}:{port}: {e}")
 
-    def _merge_peer_list(self, peer_list: list):
-        """Merge received peer list into known peers."""
-        for peer_data in peer_list:
+    async def _merge_peer_list(self, peer_list: list):
+        """Verify advertised addresses before adding them to known peers."""
+        if not isinstance(peer_list, list):
+            return
+
+        candidates = {}
+        for peer_data in peer_list[:20]:
+            if not isinstance(peer_data, dict):
+                continue
             host = peer_data.get('host')
             port = peer_data.get('port')
-
-            if not host or not port:
+            if not isinstance(host, str) or not host:
+                continue
+            if type(port) is not int or not 1 <= port <= 65535:
+                continue
+            if peer_data.get('node_id') == self.server.node.id.hex():
                 continue
 
             key = (host, port)
             if key not in self._known_peers:
-                self._known_peers[key] = PeerInfo(
-                    host=host,
-                    port=port,
-                    node_id=peer_data.get('node_id'),
-                    last_seen=0  # Not verified yet
-                )
-                logger.debug(f"Discovered new peer via exchange: {host}:{port}")
+                candidates[key] = PeerInfo(host, port)
+
+        await asyncio.gather(*(
+            self._check_peer_health(host, port, peer)
+            for (host, port), peer in candidates.items()
+        ))
+        for key, peer in candidates.items():
+            if peer.is_healthy:
+                self._known_peers.setdefault(key, peer)
 
     # =========================================================================
     # DATA OPERATIONS

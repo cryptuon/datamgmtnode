@@ -78,6 +78,8 @@ class NodeConfig:
             errors.append("node_id is required and must be a string")
         elif len(self.node_id) > 100:
             errors.append("node_id must be 100 characters or less")
+        elif self.node_id == 'node1':
+            logger.warning("NODE_ID is set to the default 'node1'. Choose a unique ID for this node.")
 
         # Validate paths - create directories if they don't exist
         for path_name, path_val in [('db_path', self.db_path), ('data_dir', self.data_dir)]:

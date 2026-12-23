@@ -5,11 +5,25 @@ import json
 import tempfile
 import time
 import asyncio
+from contextlib import asynccontextmanager
+from kademlia.network import Server
 from unittest.mock import Mock, AsyncMock, patch, MagicMock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'datamgmtnode'))
 
 from network.p2p_network import P2PNetwork, PeerInfo
+
+
+@asynccontextmanager
+async def loopback_network(node):
+    with tempfile.TemporaryDirectory() as directory:
+        network = P2PNetwork(node, 0, data_dir=directory)
+        network.server = Server()
+        await network.server.listen(0, interface='127.0.0.1')
+        try:
+            yield network, network.server.transport.get_extra_info('sockname')
+        finally:
+            await network.stop()
 
 
 class TestPeerInfo:
@@ -266,35 +280,53 @@ class TestP2PNetwork:
         assert ('alive.peer.com', 8000) in p2p_network._known_peers
 
     @pytest.mark.asyncio
-    async def test_check_peer_health_success(self, p2p_network):
-        """Test successful health check."""
-        peer_info = PeerInfo(host='localhost', port=8000)
+    async def test_check_peer_health_loopback(self, mock_node):
+        async with loopback_network(mock_node) as (a, _):
+            async with loopback_network(mock_node) as (b, address):
+                peer = PeerInfo(*address)
+                await a._check_peer_health(*address, peer)
+                assert peer.successes == 1
+                assert peer.latency_ms > 0
+                assert peer.node_id == b.server.node.id.hex()
+                assert peer.is_healthy
+                last_seen = peer.last_seen
 
-        with patch('network.p2p_network.Server') as MockServer:
-            mock_server = AsyncMock()
-            mock_server.bootstrap = AsyncMock()
-            mock_server.stop = Mock()
-            MockServer.return_value = mock_server
-
-            await p2p_network._check_peer_health('localhost', 8000, peer_info)
-
-            assert peer_info.successes == 1
-            assert peer_info.last_seen > 0
-            assert peer_info.latency_ms > 0
+            a.server.protocol._wait_timeout = 0.1
+            await a._check_peer_health(*address, peer)
+            assert peer.failures == 1
+            assert peer.successes == 1
+            assert peer.last_seen == last_seen
 
     @pytest.mark.asyncio
     async def test_check_peer_health_timeout(self, p2p_network):
-        """Test health check timeout."""
-        peer_info = PeerInfo(host='localhost', port=8000)
+        peer = PeerInfo('localhost', 8000)
+        p2p_network.server = AsyncMock()
+        p2p_network.server.bootstrap_node.side_effect = asyncio.TimeoutError
+        await p2p_network._check_peer_health(peer.host, peer.port, peer)
+        assert peer.failures == 1
+        assert not peer.is_healthy
 
-        with patch('network.p2p_network.Server') as MockServer:
-            mock_server = AsyncMock()
-            mock_server.bootstrap = AsyncMock(side_effect=asyncio.TimeoutError())
-            MockServer.return_value = mock_server
-
-            await p2p_network._check_peer_health('localhost', 8000, peer_info)
-
-            assert peer_info.failures == 1
+    @pytest.mark.asyncio
+    async def test_exchange_peers_loopback(self, mock_node):
+        async with (
+            loopback_network(mock_node) as (a, addr_a),
+            loopback_network(mock_node) as (b, addr_b),
+            loopback_network(mock_node) as (c, _),
+        ):
+            # Only B and C share a routing table link. B advertises A to C.
+            await c.server.bootstrap([addr_b])
+            c._update_known_peers_from_routing_table()
+            assert not c._known_peers[addr_b].is_healthy
+            b._known_peers[addr_a] = PeerInfo(
+                *addr_a, last_seen=time.time(), node_id='untrusted'
+            )
+            await b._exchange_peers()
+            assert addr_a not in c._known_peers
+            await c._exchange_peers()
+            learned = c._known_peers[addr_a]
+            assert learned.node_id == a.server.node.id.hex()
+            assert learned.successes == 1
+            assert learned.is_healthy
 
     # =========================================================================
     # PEER EXCHANGE TESTS
@@ -322,30 +354,40 @@ class TestP2PNetwork:
         assert len(peers) == 1
         assert peers[0]['host'] == 'healthy.com'
 
-    def test_merge_peer_list(self, p2p_network):
+    @pytest.mark.asyncio
+    async def test_merge_peer_list(self, p2p_network):
         """Test merging peer list from exchange."""
         peer_list = [
             {'host': 'new1.com', 'port': 8000, 'node_id': 'n1'},
             {'host': 'new2.com', 'port': 8001, 'node_id': 'n2'},
         ]
 
-        p2p_network._merge_peer_list(peer_list)
+        p2p_network.server = Mock()
+        p2p_network.server.node.id = b'local'
+        p2p_network.server.bootstrap_node = AsyncMock(return_value=None)
+        await p2p_network._merge_peer_list(peer_list)
 
-        assert len(p2p_network._known_peers) == 2
-        assert ('new1.com', 8000) in p2p_network._known_peers
-        assert ('new2.com', 8001) in p2p_network._known_peers
+        assert p2p_network.server.bootstrap_node.await_count == 2
+        assert not p2p_network.get_healthy_peers()
 
-    def test_merge_peer_list_ignores_invalid(self, p2p_network):
+    @pytest.mark.asyncio
+    async def test_merge_peer_list_ignores_invalid(self, p2p_network):
         """Test that invalid peers are ignored during merge."""
         peer_list = [
             {'host': 'valid.com', 'port': 8000},
+            {'host': 'valid.com', 'port': 8000},  # Duplicate
+            {'host': 'self', 'port': 8000, 'node_id': b'local'.hex()},
+            {'host': 'invalid', 'port': 65536},
             {'host': None, 'port': 8000},  # Invalid
             {'port': 8000},  # Missing host
         ]
 
-        p2p_network._merge_peer_list(peer_list)
+        p2p_network.server = Mock()
+        p2p_network.server.node.id = b'local'
+        p2p_network.server.bootstrap_node = AsyncMock(return_value=None)
+        await p2p_network._merge_peer_list(peer_list)
 
-        assert len(p2p_network._known_peers) == 1
+        p2p_network.server.bootstrap_node.assert_awaited_once_with(('valid.com', 8000))
 
     # =========================================================================
     # DATA OPERATIONS TESTS
