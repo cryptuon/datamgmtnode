@@ -1,7 +1,7 @@
-import hmac
 import logging
 import aiohttp.web
 from api.validation import (
+    verify_api_key,
     ValidationError,
     validate_share_data_request,
     validate_hash,
@@ -208,6 +208,4 @@ class ExternalAPI:
         not accepted as a credential.
         """
         configured_key = getattr(self.node.config, 'api_key', None)
-        if not configured_key or not api_key:
-            return False
-        return hmac.compare_digest(str(api_key).encode(), str(configured_key).encode())
+        return verify_api_key(configured_key, api_key)

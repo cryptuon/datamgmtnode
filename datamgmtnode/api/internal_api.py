@@ -2,6 +2,7 @@ import logging
 import aiohttp.web
 from api.validation import (
     ValidationError,
+    verify_api_key,
     validate_transfer_request,
     validate_eth_address
 )
@@ -20,7 +21,9 @@ class InternalAPI:
 
     async def start(self):
         rate_limit_middleware = create_rate_limit_middleware(self.rate_limiter)
-        app = aiohttp.web.Application(middlewares=[rate_limit_middleware, self.error_middleware])
+        app = aiohttp.web.Application(middlewares=[
+            rate_limit_middleware, self.error_middleware, self.auth_middleware
+        ])
         app.router.add_get('/health', self.health_check)
         app.router.add_get('/balance/{address}', self.get_balance)
         app.router.add_post('/transfer', self.transfer)
@@ -37,6 +40,18 @@ class InternalAPI:
         if self.runner:
             await self.runner.cleanup()
             logger.info("Internal API stopped")
+
+    @aiohttp.web.middleware
+    async def auth_middleware(self, request, handler):
+        """Require JSON and the configured API key for state changes."""
+        if request.method in {'POST', 'PUT', 'PATCH', 'DELETE'}:
+            if request.content_type != 'application/json':
+                return aiohttp.web.json_response(
+                    {'error': 'Content-Type must be application/json'}, status=415
+                )
+            if not verify_api_key(self.node.config.api_key, request.headers.get('X-API-Key')):
+                return aiohttp.web.json_response({'error': 'Unauthorized'}, status=401)
+        return await handler(request)
 
     @aiohttp.web.middleware
     async def error_middleware(self, request, handler):

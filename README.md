@@ -219,8 +219,8 @@ INITIAL_PEERS=http://peer1.example.com,http://peer2.example.com
 NODE_ID=node1
 NODE_SIGNATURE=your_node_signature_here
 
-# External API key: clients send it as the X-API-Key header.
-# If unset, the external data endpoints reject every request.
+# API key: clients send it as the X-API-Key header.
+# If unset, internal POSTs and external data requests are rejected.
 API_KEY=
 ```
 
@@ -249,6 +249,7 @@ Add a Python module to `plugins/` exposing a `<Name>Plugin` class; `services/plu
 ### Security considerations
 
 - Store `PRIVATE_KEY` and `KEY_MASTER_PASSWORD` in a secrets manager or HSM; never commit them. See [`ROADMAP.md`](ROADMAP.md#cheapest-path-to-production) for key-management guidance.
+- On the internal API (localhost:8080), `POST /transfer` and `POST /tokens` require `Content-Type: application/json` and an `X-API-Key` header matching `API_KEY`. `GET /health` remains open.
 - Serve all API endpoints over HTTPS in production. Set `API_KEY` for the external API, and do not expose the dashboard API (port 8082) until it has authentication ([#5](https://github.com/cryptuon/datamgmtnode/issues/5)).
 - Set `KEY_MASTER_PASSWORD`; without it, keys fall back to a built-in default password ([#10](https://github.com/cryptuon/datamgmtnode/issues/10)).
 - Do not rotate keys on a node holding data you need ([#25](https://github.com/cryptuon/datamgmtnode/issues/25)).

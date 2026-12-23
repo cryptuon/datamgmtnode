@@ -1,3 +1,4 @@
+import hmac
 import re
 import logging
 from typing import Any, Optional
@@ -11,6 +12,12 @@ ETH_ADDRESS_PATTERN = re.compile(r'^0x[a-fA-F0-9]{40}$')
 # Maximum sizes
 MAX_DATA_SIZE = 1024 * 1024  # 1MB
 MAX_STRING_LENGTH = 10000
+
+
+def verify_api_key(configured_key: Optional[str], api_key: Optional[str]) -> bool:
+    if not configured_key or not api_key:
+        return False
+    return hmac.compare_digest(str(api_key).encode(), str(configured_key).encode())
 
 
 class ValidationError(Exception):
