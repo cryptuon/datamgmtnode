@@ -1,4 +1,22 @@
 import hashlib
+import json
+import re
+
+from hexbytes import HexBytes
+
+
+def _event_memo(event_type: str, event_data: object) -> str:
+    encoded = json.dumps(event_data, sort_keys=True, separators=(',', ':'))
+    event_hash = hashlib.sha256(encoded.encode('utf-8')).hexdigest()
+    if event_type == 'data_share' and isinstance(event_data, dict) and 'data_hash' in event_data:
+        return f"data_share:{event_data['data_hash']}:{event_hash}"
+    return f"{event_type}:{event_hash}"
+
+
+def _read_memo(tx) -> str:
+    if tx['to'] != '0x' + '0' * 40:
+        return ''
+    return HexBytes(tx['input']).decode('utf-8', errors='replace')
 
 
 class ComplianceManager:
@@ -9,24 +27,25 @@ class ComplianceManager:
         self.blockchain = new_blockchain_interface
 
     def record_compliance_event(self, event_type, event_data):
-        event_hash = hashlib.sha256(str(event_data).encode()).hexdigest()
+        memo = _event_memo(event_type, event_data)
         tx_data = {
             'from': self.blockchain.account.address,
             'to': self.blockchain.w3.to_checksum_address('0x' + '0' * 40),  # Zero address
-            'data': self.blockchain.w3.to_hex(text=f"{event_type}:{event_hash}")
+            'data': self.blockchain.w3.to_hex(text=memo)
         }
         tx_hash = self.blockchain.send_transaction(tx_data)
         return tx_hash
 
     def verify_compliance(self, event_type, event_data):
-        event_hash = hashlib.sha256(str(event_data).encode()).hexdigest()
-        # Search the blockchain for the event hash
-        # This is a simplified version and might need to be adjusted based on your specific blockchain setup
+        if event_type == 'data_share' and isinstance(event_data, str):
+            pattern = re.compile(rf'data_share:{re.escape(event_data)}:[0-9a-f]{{64}}')
+        else:
+            pattern = re.compile(re.escape(_event_memo(event_type, event_data)))
         latest_block = self.blockchain.w3.eth.get_block('latest')
         for i in range(latest_block['number'], max(0, latest_block['number'] - 1000), -1):
             block = self.blockchain.w3.eth.get_block(i, full_transactions=True)
             for tx in block['transactions']:
-                if tx['to'] == '0x' + '0' * 40 and f"{event_type}:{event_hash}" in self.blockchain.w3.to_text(tx['input']):
+                if pattern.fullmatch(_read_memo(tx)):
                     return True
         return False
 
@@ -38,15 +57,16 @@ class ComplianceManager:
         for i in range(latest_block['number'], max(0, latest_block['number'] - 1000), -1):
             block = self.blockchain.w3.eth.get_block(i, full_transactions=True)
             for tx in block['transactions']:
-                if tx['to'] == '0x' + '0' * 40 and tx['input'].startswith('0x'):
-                    event_data = self.blockchain.w3.to_text(tx['input'])
-                    if ':' in event_data:
-                        event_type, event_hash = event_data.split(':', 1)
-                        if filters is None or event_type in filters:
-                            events.append({
-                                'type': event_type,
-                                'hash': event_hash,
-                                'block': i,
-                                'tx_hash': tx['hash'].hex()
-                            })
+                memo = _read_memo(tx)
+                if ':' in memo:
+                    event_type, event_hash = memo.split(':', 1)
+                    if event_type == 'data_share':
+                        event_hash = event_hash.rsplit(':', 1)[-1]
+                    if filters is None or event_type in filters:
+                        events.append({
+                            'type': event_type,
+                            'hash': event_hash,
+                            'block': i,
+                            'tx_hash': tx['hash'].hex()
+                        })
         return events
