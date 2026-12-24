@@ -7,7 +7,7 @@ from unittest.mock import MagicMock, patch
 # Add parent directory to path for imports
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'datamgmtnode'))
 
-from api.rate_limiter import (
+from datamgmtnode.api.rate_limiter import (
     RateLimiter,
     create_rate_limit_middleware,
     create_internal_rate_limiter,

@@ -6,7 +6,7 @@ from unittest.mock import Mock
 # Add parent directory to path for imports
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'datamgmtnode'))
 
-from services.plugin_manager import PluginManager
+from datamgmtnode.services.plugin_manager import PluginManager
 
 
 def make_manager(**plugins):

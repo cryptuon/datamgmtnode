@@ -8,7 +8,7 @@ from aiohttp.test_utils import TestClient, TestServer
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'datamgmtnode'))
 
-from api.internal_api import InternalAPI
+from datamgmtnode.api.internal_api import InternalAPI
 
 ADDRESS = '0x' + '1' * 40
 PAYLOADS = {

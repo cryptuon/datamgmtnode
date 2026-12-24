@@ -1,6 +1,6 @@
 import logging
 import aiohttp.web
-from api.validation import (
+from .validation import (
     verify_api_key,
     ValidationError,
     validate_share_data_request,
@@ -8,7 +8,7 @@ from api.validation import (
     validate_filters,
     validate_eth_address
 )
-from api.rate_limiter import create_external_rate_limiter, create_rate_limit_middleware
+from .rate_limiter import create_external_rate_limiter, create_rate_limit_middleware
 
 logger = logging.getLogger(__name__)
 

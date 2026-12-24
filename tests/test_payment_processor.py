@@ -5,7 +5,7 @@ from unittest.mock import Mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'datamgmtnode'))
 
-from services.payment_processor import PaymentProcessor
+from datamgmtnode.services.payment_processor import PaymentProcessor
 
 
 class TestPaymentProcessor:

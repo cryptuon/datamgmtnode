@@ -4,7 +4,7 @@ import os
 import signal
 import logging
 from dotenv import load_dotenv
-from services.node import Node, NodeConfig, ConfigurationError
+from datamgmtnode.services.node import Node, NodeConfig, ConfigurationError
 
 # Configure logging
 logging.basicConfig(
@@ -132,7 +132,7 @@ async def run_server(config, enable_dashboard: bool = True):
 def run_tui(api_url: str):
     """Run the Terminal User Interface."""
     try:
-        from tui.app import DataMgmtTUI
+        from datamgmtnode.tui.app import DataMgmtTUI
     except ImportError:
         logger.error("TUI dependencies not installed. Run: poetry install")
         return

@@ -9,7 +9,7 @@ from aiohttp.test_utils import TestClient, TestServer
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'datamgmtnode'))
 
-from api.external_api import ExternalAPI
+from datamgmtnode.api.external_api import ExternalAPI
 
 DATA_HASH = 'a' * 64
 

@@ -7,7 +7,7 @@ from web3 import Web3
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'datamgmtnode'))
 
-from services.compliance_manager import ComplianceManager
+from datamgmtnode.services.compliance_manager import ComplianceManager
 
 
 class TestComplianceManager:
