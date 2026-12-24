@@ -68,9 +68,17 @@ def validate_amount(amount: Any, field_name: str = "amount") -> int:
     if amount is None:
         raise ValidationError(f"{field_name} is required", field_name)
 
-    try:
-        amount_int = int(amount)
-    except (ValueError, TypeError):
+    if isinstance(amount, bool):
+        raise ValidationError(f"{field_name} must be a valid integer", field_name)
+
+    if isinstance(amount, int):
+        amount_int = amount
+    elif isinstance(amount, str):
+        try:
+            amount_int = int(amount)
+        except ValueError:
+            raise ValidationError(f"{field_name} must be a valid integer", field_name)
+    else:
         raise ValidationError(f"{field_name} must be a valid integer", field_name)
 
     if amount_int <= 0:
@@ -183,6 +191,9 @@ def validate_filters(filters_str: Optional[str]) -> Optional[list]:
     """Validate and parse filter string."""
     if not filters_str:
         return None
+
+    if not isinstance(filters_str, str):
+        raise ValidationError("filters must be a string", 'filters')
 
     filters = [f.strip() for f in filters_str.split(',') if f.strip()]
 

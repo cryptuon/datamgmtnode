@@ -111,6 +111,22 @@ class TestValidateAmount:
         with pytest.raises(ValidationError):
             validate_amount("not_a_number")
 
+    def test_rejects_bool(self):
+        with pytest.raises(ValidationError):
+            validate_amount(True)
+
+    def test_rejects_float(self):
+        with pytest.raises(ValidationError):
+            validate_amount(1.9)
+
+    def test_rejects_infinity(self):
+        with pytest.raises(ValidationError):
+            validate_amount(float("inf"))
+
+    def test_rejects_nan(self):
+        with pytest.raises(ValidationError):
+            validate_amount(float("nan"))
+
 
 class TestValidateData:
     """Tests for data payload validation."""
@@ -292,3 +308,7 @@ class TestValidateFilters:
     def test_filter_valid_characters(self):
         result = validate_filters("data_share-v2")
         assert result == ["data_share-v2"]
+
+    def test_rejects_non_string_truthy_value(self):
+        with pytest.raises(ValidationError):
+            validate_filters(123)
