@@ -20,6 +20,7 @@ No version has been tagged yet. The node currently provides:
 
 ### Fixed
 
+- Stopping the node shuts down every plugin even if one of them raises, and logs the failing plugin (#69).
 - The external API key check fails closed.
 - Transactions are signed with the locked `eth-account` version.
 - The dashboard build includes `terser`, which its Vite minify setting requires.

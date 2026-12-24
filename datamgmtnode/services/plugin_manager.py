@@ -24,8 +24,12 @@ class PluginManager:
                     logger.error(f"Failed to load plugin {module_name}: {e}")
 
     def shutdown_plugins(self):
-        for plugin in self.plugins.values():
-            plugin.shutdown()
+        # Shut every plugin down, even if an earlier one raises, so each can release its resources.
+        for name, plugin in self.plugins.items():
+            try:
+                plugin.shutdown()
+            except Exception as e:
+                logger.error(f"Failed to shut down plugin {name}: {e}")
 
     def get_plugin(self, name):
         return self.plugins.get(name)
