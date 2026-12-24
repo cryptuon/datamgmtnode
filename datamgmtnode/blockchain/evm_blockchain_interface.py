@@ -1,6 +1,6 @@
 import json
 import os
-from blockchain.blockchain_interface import BlockchainInterface
+from .blockchain_interface import BlockchainInterface
 from web3 import Web3
 from eth_account import Account
 

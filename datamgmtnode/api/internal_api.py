@@ -1,12 +1,12 @@
 import logging
 import aiohttp.web
-from api.validation import (
+from .validation import (
     ValidationError,
     verify_api_key,
     validate_transfer_request,
     validate_eth_address
 )
-from api.rate_limiter import create_internal_rate_limiter, create_rate_limit_middleware
+from .rate_limiter import create_internal_rate_limiter, create_rate_limit_middleware
 
 logger = logging.getLogger(__name__)
 

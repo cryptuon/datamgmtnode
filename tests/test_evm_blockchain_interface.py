@@ -10,7 +10,7 @@ from hexbytes import HexBytes
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'datamgmtnode'))
 
-from blockchain.evm_blockchain_interface import EVMBlockchainInterface
+from datamgmtnode.blockchain.evm_blockchain_interface import EVMBlockchainInterface
 
 
 @pytest.fixture

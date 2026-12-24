@@ -11,7 +11,7 @@ from unittest.mock import Mock, AsyncMock, patch, MagicMock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'datamgmtnode'))
 
-from network.p2p_network import P2PNetwork, PeerInfo
+from datamgmtnode.network.p2p_network import P2PNetwork, PeerInfo
 
 
 @asynccontextmanager
@@ -198,7 +198,7 @@ class TestP2PNetwork:
     @pytest.mark.asyncio
     async def test_start(self, p2p_network):
         """Test starting the P2P network."""
-        with patch('network.p2p_network.Server') as MockServer:
+        with patch('datamgmtnode.network.p2p_network.Server') as MockServer:
             mock_server = AsyncMock()
             MockServer.return_value = mock_server
             mock_server.listen = AsyncMock()
@@ -219,7 +219,7 @@ class TestP2PNetwork:
     @pytest.mark.asyncio
     async def test_stop_saves_peers(self, p2p_network):
         """Test that stopping saves peers."""
-        with patch('network.p2p_network.Server') as MockServer:
+        with patch('datamgmtnode.network.p2p_network.Server') as MockServer:
             mock_server = Mock()
             mock_server.listen = AsyncMock()
             mock_server.bootstrap = AsyncMock()
@@ -396,7 +396,7 @@ class TestP2PNetwork:
     @pytest.mark.asyncio
     async def test_send_data(self, p2p_network):
         """Test sending data to the network."""
-        with patch('network.p2p_network.Server') as MockServer:
+        with patch('datamgmtnode.network.p2p_network.Server') as MockServer:
             mock_server = AsyncMock()
             mock_server.listen = AsyncMock()
             mock_server.bootstrap = AsyncMock()
@@ -424,7 +424,7 @@ class TestP2PNetwork:
     @pytest.mark.asyncio
     async def test_get_data_found(self, p2p_network):
         """Test retrieving data from the network."""
-        with patch('network.p2p_network.Server') as MockServer:
+        with patch('datamgmtnode.network.p2p_network.Server') as MockServer:
             mock_server = AsyncMock()
             mock_server.listen = AsyncMock()
             mock_server.bootstrap = AsyncMock()
@@ -450,7 +450,7 @@ class TestP2PNetwork:
     @pytest.mark.asyncio
     async def test_get_data_not_found(self, p2p_network):
         """Test retrieving non-existent data."""
-        with patch('network.p2p_network.Server') as MockServer:
+        with patch('datamgmtnode.network.p2p_network.Server') as MockServer:
             mock_server = AsyncMock()
             mock_server.listen = AsyncMock()
             mock_server.bootstrap = AsyncMock()
@@ -475,7 +475,7 @@ class TestP2PNetwork:
     @pytest.mark.asyncio
     async def test_connect_to_peer(self, p2p_network):
         """Test connecting to a new peer."""
-        with patch('network.p2p_network.Server') as MockServer:
+        with patch('datamgmtnode.network.p2p_network.Server') as MockServer:
             mock_server = AsyncMock()
             mock_server.listen = AsyncMock()
             mock_server.bootstrap = AsyncMock()
@@ -495,7 +495,7 @@ class TestP2PNetwork:
     @pytest.mark.asyncio
     async def test_connect_to_peer_invalid(self, p2p_network):
         """Test connecting with invalid peer format."""
-        with patch('network.p2p_network.Server') as MockServer:
+        with patch('datamgmtnode.network.p2p_network.Server') as MockServer:
             mock_server = AsyncMock()
             mock_server.listen = AsyncMock()
             mock_server.bootstrap = AsyncMock()

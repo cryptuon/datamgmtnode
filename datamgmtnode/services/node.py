@@ -5,19 +5,19 @@ import sqlite3
 import logging
 import re
 import os
-from blockchain.evm_blockchain_interface import EVMBlockchainInterface
-from services.data_manager import DataManager
-from services.token_manager import TokenManager
-from services.payment_processor import PaymentProcessor
-from services.compliance_manager import ComplianceManager
-from services.authorisation import AuthorizationModule
-from services.plugin_manager import PluginManager
-from services.key_manager import KeyManager
-from network.p2p_network import P2PNetwork
-from api.internal_api import InternalAPI
-from api.external_api import ExternalAPI
-from api.dashboard_api import DashboardAPI
-from dashboard.event_bus import EventBus, Event, EventType
+from datamgmtnode.blockchain.evm_blockchain_interface import EVMBlockchainInterface
+from datamgmtnode.services.data_manager import DataManager
+from datamgmtnode.services.token_manager import TokenManager
+from datamgmtnode.services.payment_processor import PaymentProcessor
+from datamgmtnode.services.compliance_manager import ComplianceManager
+from datamgmtnode.services.authorisation import AuthorizationModule
+from datamgmtnode.services.plugin_manager import PluginManager
+from datamgmtnode.services.key_manager import KeyManager
+from datamgmtnode.network.p2p_network import P2PNetwork
+from datamgmtnode.api.internal_api import InternalAPI
+from datamgmtnode.api.external_api import ExternalAPI
+from datamgmtnode.api.dashboard_api import DashboardAPI
+from datamgmtnode.dashboard.event_bus import EventBus, Event, EventType
 
 logger = logging.getLogger(__name__)
 

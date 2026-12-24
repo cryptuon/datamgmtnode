@@ -5,7 +5,7 @@ from unittest.mock import Mock, MagicMock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'datamgmtnode'))
 
-from services.token_manager import TokenManager
+from datamgmtnode.services.token_manager import TokenManager
 
 
 class TestTokenManager:
