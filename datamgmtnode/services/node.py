@@ -5,6 +5,7 @@ import sqlite3
 import logging
 import re
 import os
+import ipaddress
 from datamgmtnode.blockchain.evm_blockchain_interface import EVMBlockchainInterface
 from datamgmtnode.services.data_manager import DataManager
 from datamgmtnode.services.token_manager import TokenManager
@@ -33,7 +34,7 @@ class NodeConfig:
 
     def __init__(self, blockchain_type, blockchain_url, private_key, native_token_address,
                  db_path, sqlite_db_path, p2p_port, plugin_dir, node_id, node_signature,
-                 initial_peers, data_dir=None, api_key=None):
+                 initial_peers, data_dir=None, api_key=None, trusted_proxies=None):
         self.blockchain_type = blockchain_type
         self.blockchain_url = blockchain_url
         self.private_key = private_key
@@ -49,6 +50,8 @@ class NodeConfig:
         # Shared secret for the external API (X-API-Key header). If unset, the
         # external API rejects all data requests.
         self.api_key = api_key or None
+        # IPs or CIDRs whose forwarded headers are trusted (reverse proxies).
+        self.trusted_proxies = list(trusted_proxies or [])
 
     def validate(self):
         """Validate configuration and raise ConfigurationError if invalid."""
@@ -104,6 +107,13 @@ class NodeConfig:
                 if not peer.startswith(('http://', 'https://')):
                     errors.append(f"Invalid peer URL: {peer}. Must start with http:// or https://")
 
+        # Validate trusted proxies format
+        for proxy in self.trusted_proxies:
+            try:
+                ipaddress.ip_network(proxy, strict=False)
+            except ValueError:
+                errors.append(f"Invalid trusted_proxies entry: {proxy}. Must be an IP or CIDR")
+
         if errors:
             raise ConfigurationError("Configuration validation failed:\n  - " + "\n  - ".join(errors))
 
@@ -122,8 +132,8 @@ class Node:
         self.authorization_module = AuthorizationModule(self.db_connection)
         self.p2p_network = P2PNetwork(self, config.p2p_port, config.initial_peers, config.data_dir)
         self.plugin_manager = PluginManager(self, config.plugin_dir)
-        self.internal_api = InternalAPI(self)
-        self.external_api = ExternalAPI(self)
+        self.internal_api = InternalAPI(self, trusted_proxies=config.trusted_proxies)
+        self.external_api = ExternalAPI(self, trusted_proxies=config.trusted_proxies)
 
         # Initialize event bus for real-time dashboard updates
         self.event_bus = EventBus()

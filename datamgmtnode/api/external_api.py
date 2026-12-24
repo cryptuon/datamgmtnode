@@ -16,10 +16,10 @@ logger = logging.getLogger(__name__)
 class ExternalAPI:
     """External API for data sharing operations (port 8081)."""
 
-    def __init__(self, node):
+    def __init__(self, node, trusted_proxies=()):
         self.node = node
         self.runner = None
-        self.rate_limiter = create_external_rate_limiter()
+        self.rate_limiter = create_external_rate_limiter(trusted_proxies=trusted_proxies)
 
     async def start(self):
         rate_limit_middleware = create_rate_limit_middleware(self.rate_limiter)

@@ -23,6 +23,8 @@ def load_config():
 
     initial_peers_str = os.getenv('INITIAL_PEERS', '')
     initial_peers = [p.strip() for p in initial_peers_str.split(',') if p.strip()]
+    trusted_proxies_str = os.getenv('TRUSTED_PROXIES', '')
+    trusted_proxies = [p.strip() for p in trusted_proxies_str.split(',') if p.strip()]
 
     return NodeConfig(
         blockchain_type=os.getenv('BLOCKCHAIN_TYPE', 'evm'),
@@ -37,7 +39,8 @@ def load_config():
         node_signature=os.getenv('NODE_SIGNATURE', ''),
         initial_peers=initial_peers,
         data_dir=os.getenv('DATA_DIR', './data'),
-        api_key=os.getenv('API_KEY') or None
+        api_key=os.getenv('API_KEY') or None,
+        trusted_proxies=trusted_proxies,
     )
 
 
