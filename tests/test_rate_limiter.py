@@ -4,6 +4,8 @@ import os
 import time
 from unittest.mock import MagicMock, patch
 
+from aiohttp.test_utils import make_mocked_request
+
 # Add parent directory to path for imports
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'datamgmtnode'))
 
@@ -27,6 +29,22 @@ class MockRequest:
     @property
     def transport(self):
         return self._transport
+
+
+class FakeTransport:
+    def __init__(self, peer):
+        self._peer = peer
+
+    def get_extra_info(self, name, default=None):
+        if name == 'peername':
+            return self._peer
+        return default
+
+
+def make_request(peer_ip, headers=None):
+    return make_mocked_request(
+        'GET', '/test', headers=headers, transport=FakeTransport((peer_ip, 12345))
+    )
 
 
 class TestRateLimiter:
@@ -99,19 +117,45 @@ class TestRateLimiter:
         ip = limiter._get_client_ip(request)
         assert ip == '192.168.1.100'
 
-    def test_get_client_ip_forwarded(self):
+    def test_get_client_ip_ignores_forwarded_from_untrusted_peer(self):
         limiter = RateLimiter()
-        request = MockRequest(
-            ip='127.0.0.1',
+        request = make_request(
+            '192.168.1.50',
+            headers={'X-Forwarded-For': '10.0.0.1, 192.168.1.1'}
+        )
+        ip = limiter._get_client_ip(request)
+        assert ip == '192.168.1.50'
+
+    def test_get_client_ip_forwarded_from_trusted_proxy(self):
+        limiter = RateLimiter(trusted_proxies=['127.0.0.1'])
+        request = make_request(
+            '127.0.0.1',
             headers={'X-Forwarded-For': '10.0.0.1, 192.168.1.1'}
         )
         ip = limiter._get_client_ip(request)
         assert ip == '10.0.0.1'
 
-    def test_get_client_ip_real_ip(self):
+    def test_get_client_ip_trusted_proxy_cidr(self):
+        limiter = RateLimiter(trusted_proxies=['10.0.0.0/8'])
+        request = make_request(
+            '10.1.2.3',
+            headers={'X-Forwarded-For': '203.0.113.7'}
+        )
+        assert limiter._get_client_ip(request) == '203.0.113.7'
+
+    def test_get_client_ip_ignores_real_ip_from_untrusted_peer(self):
         limiter = RateLimiter()
-        request = MockRequest(
-            ip='127.0.0.1',
+        request = make_request(
+            '192.168.1.50',
+            headers={'X-Real-IP': '10.0.0.1'}
+        )
+        ip = limiter._get_client_ip(request)
+        assert ip == '192.168.1.50'
+
+    def test_get_client_ip_real_ip_from_trusted_proxy(self):
+        limiter = RateLimiter(trusted_proxies=['127.0.0.1'])
+        request = make_request(
+            '127.0.0.1',
             headers={'X-Real-IP': '10.0.0.1'}
         )
         ip = limiter._get_client_ip(request)
@@ -148,6 +192,28 @@ class TestRateLimiter:
         # Cleanup with 0 max age should remove all entries
         limiter.cleanup_old_entries(max_age_seconds=0)
         assert '192.168.1.1' not in limiter._buckets
+
+    def test_stale_buckets_are_cleaned_during_normal_operation(self):
+        limiter = RateLimiter(cleanup_interval=2, requests_per_second=0.1)
+        with patch('datamgmtnode.api.rate_limiter.time.monotonic', return_value=100.0):
+            limiter.is_allowed(make_request('192.168.1.1'))
+        assert '192.168.1.1' in limiter._buckets
+
+        with patch('datamgmtnode.api.rate_limiter.time.monotonic', return_value=4000.0):
+            limiter.is_allowed(make_request('192.168.1.2'))
+        assert '192.168.1.1' not in limiter._buckets
+        assert '192.168.1.2' in limiter._buckets
+
+    def test_bucket_count_is_capped(self):
+        limiter = RateLimiter(max_buckets=2, cleanup_interval=1000)
+        with patch('datamgmtnode.api.rate_limiter.time.monotonic', return_value=100.0):
+            limiter.is_allowed(make_request('192.168.1.1'))
+            limiter.is_allowed(make_request('192.168.1.2'))
+            allowed, retry_after = limiter.is_allowed(make_request('192.168.1.3'))
+        assert len(limiter._buckets) == 2
+        assert allowed is False
+        assert retry_after > 0
+        assert '192.168.1.3' not in limiter._buckets
 
 
 class TestRateLimitMiddleware:

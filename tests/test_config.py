@@ -36,6 +36,19 @@ class TestNodeConfigValidation:
         config = NodeConfig(**config_dict)
         assert config.validate() is True
 
+    def test_trusted_proxies_accepts_ips_and_cidrs(self):
+        config = NodeConfig(
+            **self.get_valid_config(trusted_proxies=['127.0.0.1', '10.0.0.0/8'])
+        )
+        assert config.validate() is True
+        assert config.trusted_proxies == ['127.0.0.1', '10.0.0.0/8']
+
+    def test_invalid_trusted_proxy_is_reported(self):
+        config = NodeConfig(**self.get_valid_config(trusted_proxies=['not-an-ip']))
+        with pytest.raises(ConfigurationError) as exc:
+            config.validate()
+        assert 'trusted_proxies' in str(exc.value)
+
     def test_default_node_id_warns(self, caplog):
         config = NodeConfig(**self.get_valid_config(node_id='node1'))
         assert config.validate() is True

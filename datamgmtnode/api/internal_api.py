@@ -14,10 +14,10 @@ logger = logging.getLogger(__name__)
 class InternalAPI:
     """Internal API for node management operations (port 8080)."""
 
-    def __init__(self, node):
+    def __init__(self, node, trusted_proxies=()):
         self.node = node
         self.runner = None
-        self.rate_limiter = create_internal_rate_limiter()
+        self.rate_limiter = create_internal_rate_limiter(trusted_proxies=trusted_proxies)
 
     async def start(self):
         rate_limit_middleware = create_rate_limit_middleware(self.rate_limiter)
