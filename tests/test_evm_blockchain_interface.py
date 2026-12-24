@@ -3,9 +3,9 @@ import sys
 from unittest.mock import Mock
 
 import pytest
+import rlp
 from eth_account import Account
-from eth_account._utils.legacy_transactions import Transaction
-from eth_account._utils.typed_transactions import TypedTransaction
+from eth_account.typed_transactions import TypedTransaction
 from hexbytes import HexBytes
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'datamgmtnode'))
@@ -60,8 +60,9 @@ def test_send_transaction_fills_missing_fields(iface):
     assert tx['gasPrice'] == 2
 
     raw = iface.w3.eth.send_raw_transaction.call_args.args[0]
-    signed = Transaction.from_bytes(raw)
-    assert (signed.v - 35) // 2 == 31337  # EIP-155 encodes chain ID in v
+    # Legacy tx RLP: [nonce, gasPrice, gas, to, value, data, v, r, s]
+    v = int.from_bytes(rlp.decode(bytes(raw))[6], 'big')
+    assert (v - 35) // 2 == 31337  # EIP-155 encodes chain ID in v
     assert Account.recover_transaction(raw) == iface.account.address
 
 
