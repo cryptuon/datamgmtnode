@@ -34,7 +34,10 @@ class NodeConfig:
 
     def __init__(self, blockchain_type, blockchain_url, private_key, native_token_address,
                  db_path, sqlite_db_path, p2p_port, plugin_dir, node_id, node_signature,
-                 initial_peers, data_dir=None, api_key=None, trusted_proxies=None):
+                 initial_peers, data_dir=None, api_key=None, trusted_proxies=None,
+                 internal_api_host='localhost', internal_api_port=8080,
+                 external_api_host='0.0.0.0', external_api_port=8081,
+                 contracts_dir='./contracts'):
         self.blockchain_type = blockchain_type
         self.blockchain_url = blockchain_url
         self.private_key = private_key
@@ -52,6 +55,11 @@ class NodeConfig:
         self.api_key = api_key or None
         # IPs or CIDRs whose forwarded headers are trusted (reverse proxies).
         self.trusted_proxies = list(trusted_proxies or [])
+        self.internal_api_host = internal_api_host
+        self.internal_api_port = internal_api_port
+        self.external_api_host = external_api_host
+        self.external_api_port = external_api_port
+        self.contracts_dir = contracts_dir or './contracts'
 
     def validate(self):
         """Validate configuration and raise ConfigurationError if invalid."""
@@ -72,9 +80,11 @@ class NodeConfig:
         if self.native_token_address and not self.ETH_ADDRESS_PATTERN.match(self.native_token_address):
             errors.append(f"Invalid native_token_address format: {self.native_token_address}")
 
-        # Validate port
-        if not isinstance(self.p2p_port, int) or not (1 <= self.p2p_port <= 65535):
-            errors.append(f"p2p_port must be an integer between 1 and 65535, got: {self.p2p_port}")
+        # Validate ports
+        for port_name in ('p2p_port', 'internal_api_port', 'external_api_port'):
+            port = getattr(self, port_name)
+            if not isinstance(port, int) or not (1 <= port <= 65535):
+                errors.append(f"{port_name} must be an integer between 1 and 65535, got: {port}")
 
         # Validate node_id
         if not self.node_id or not isinstance(self.node_id, str):
@@ -132,8 +142,18 @@ class Node:
         self.authorization_module = AuthorizationModule(self.db_connection)
         self.p2p_network = P2PNetwork(self, config.p2p_port, config.initial_peers, config.data_dir)
         self.plugin_manager = PluginManager(self, config.plugin_dir)
-        self.internal_api = InternalAPI(self, trusted_proxies=config.trusted_proxies)
-        self.external_api = ExternalAPI(self, trusted_proxies=config.trusted_proxies)
+        self.internal_api = InternalAPI(
+            self,
+            trusted_proxies=config.trusted_proxies,
+            host=config.internal_api_host,
+            port=config.internal_api_port,
+        )
+        self.external_api = ExternalAPI(
+            self,
+            trusted_proxies=config.trusted_proxies,
+            host=config.external_api_host,
+            port=config.external_api_port,
+        )
 
         # Initialize event bus for real-time dashboard updates
         self.event_bus = EventBus()
@@ -154,7 +174,11 @@ class Node:
 
     def _init_blockchain_interface(self):
         if self.config.blockchain_type == 'evm':
-            return EVMBlockchainInterface(self.config.blockchain_url, self.config.private_key)
+            return EVMBlockchainInterface(
+                self.config.blockchain_url,
+                self.config.private_key,
+                contracts_dir=self.config.contracts_dir,
+            )
         else:
             raise ValueError(f"Unsupported blockchain type: {self.config.blockchain_type}")
 
