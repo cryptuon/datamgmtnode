@@ -28,6 +28,9 @@ python-dotenv = "^1.0.0"
 kademlia = "^2.2.3"
 textual = ">=0.47,<8.3"
 
+[tool.poetry.scripts]
+datamgmtnode = "datamgmtnode.main:cli"
+
 [tool.poetry.group.dev.dependencies]
 pytest = ">=8,<10"
 pytest-asyncio = "^1.3"
