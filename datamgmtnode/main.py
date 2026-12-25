@@ -182,8 +182,13 @@ async def main():
         await run_server(config, enable_dashboard=enable_dashboard)
 
 
-if __name__ == "__main__":
+def cli():
+    """Console entry point."""
     try:
         asyncio.run(main())
     except KeyboardInterrupt:
         logger.info("Interrupted by user")
+
+
+if __name__ == "__main__":
+    cli()

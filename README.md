@@ -139,8 +139,8 @@ Run a node:
 
 ```bash
 cp .env.example .env      # set KEY_MASTER_PASSWORD, API_KEY and a local RPC in BLOCKCHAIN_URL
-poetry run python datamgmtnode/main.py          # server mode
-poetry run python datamgmtnode/main.py --tui    # Terminal UI
+poetry run datamgmtnode          # server mode
+poetry run datamgmtnode --tui    # Terminal UI
 ```
 
 On startup the node exposes the internal API on `http://localhost:8080`, the external API on `http://0.0.0.0:8081`,
@@ -149,7 +149,7 @@ the dashboard API on `http://localhost:8082` (disable with `--no-dashboard`) and
 ## Project layout
 
 ```text
-datamgmtnode/        node package (run main.py as a script)
+datamgmtnode/        node package (installed as the datamgmtnode command)
   main.py            entry point, .env loading, --tui / --no-dashboard
   services/          node, key_manager, compliance_manager, authorisation, data_manager,
                      token_manager, payment_processor, plugin_manager
