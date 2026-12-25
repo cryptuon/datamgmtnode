@@ -1,10 +1,6 @@
 import pytest
-import sys
 import os
 import tempfile
-
-# Add parent directory to path for imports
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'datamgmtnode'))
 
 from datamgmtnode.services.node import NodeConfig, ConfigurationError
 

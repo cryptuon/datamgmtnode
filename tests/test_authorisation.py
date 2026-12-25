@@ -1,8 +1,4 @@
 import pytest
-import sys
-import os
-
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'datamgmtnode'))
 
 from datamgmtnode.services.authorisation import AuthorizationModule
 from cryptography.hazmat.primitives import hashes, serialization
