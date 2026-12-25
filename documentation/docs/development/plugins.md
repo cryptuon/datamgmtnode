@@ -19,9 +19,9 @@ Plugins are Python modules placed in the `plugins/` directory. Each plugin follo
 ```
 plugins/
 ├── __init__.py
-├── audit_plugin.py      # Class: AuditPlugin
-├── backup_plugin.py     # Class: BackupPlugin
-└── notify_plugin.py     # Class: NotifyPlugin
+├── audit_plugin.py      # Class: Audit_pluginPlugin
+├── backup_plugin.py     # Class: Backup_pluginPlugin
+└── notify_plugin.py     # Class: Notify_pluginPlugin
 ```
 
 ### Naming Convention
@@ -31,9 +31,10 @@ plugins/
 | `example_plugin.py` | `Example_pluginPlugin` |
 | `audit_plugin.py` | `Audit_pluginPlugin` |
 | `custom_plugin.py` | `Custom_pluginPlugin` |
+| `hello_plugin.py` | `Hello_pluginPlugin` |
 
 !!! note
-    The class name is derived from the filename: capitalize the module name and append `Plugin`.
+    The class name is derived from the filename with `module_name.capitalize() + 'Plugin'` (Python's `capitalize()`, so only the first letter is upper-cased and underscores stay).
 
 ## Creating a Plugin
 
@@ -43,24 +44,16 @@ plugins/
 # plugins/example_plugin.py
 import logging
 
+from datamgmtnode.services.plugin_manager import Plugin
+
 logger = logging.getLogger(__name__)
 
 
-class Example_pluginPlugin:
+class Example_pluginPlugin(Plugin):
     """Example plugin for DataMgmt Node.
 
     This plugin demonstrates the basic structure and available hooks.
     """
-
-    def __init__(self, node):
-        """Initialize the plugin.
-
-        Args:
-            node: The Node instance, providing access to all services.
-        """
-        self.node = node
-        self.name = "Example Plugin"
-        self.version = "1.0.0"
 
     def initialize(self):
         """Called when the plugin is loaded.
@@ -70,7 +63,7 @@ class Example_pluginPlugin:
         - Register event handlers
         - Initialize connections
         """
-        logger.info(f"{self.name} v{self.version} initialized")
+        logger.info("Example Plugin initialized")
 
         # Example: Subscribe to events
         self.node.event_bus.subscribe(
@@ -86,12 +79,32 @@ class Example_pluginPlugin:
         - Close connections
         - Save state
         """
-        logger.info(f"{self.name} shutting down")
+        logger.info("Example Plugin shutting down")
 
     async def on_data_shared(self, event):
         """Handle data shared events."""
         data_hash = event.data.get('data_hash')
         logger.info(f"Data shared: {data_hash[:16]}...")
+```
+
+### Trying the Example Plugin
+
+The repository includes `examples/plugins/hello_plugin.py`, which uses the `Plugin` base class and the same class naming rule (`Hello_pluginPlugin`). The loader imports plugins as the `plugins` package, so the directory that contains `plugins/` has to be on `sys.path`. To load the example when starting the node:
+
+```bash
+PYTHONPATH=examples PLUGIN_DIR=./examples/plugins poetry run python datamgmtnode/main.py
+```
+
+Or directly with a node instance:
+
+```python
+import sys
+from datamgmtnode.services.plugin_manager import PluginManager
+
+sys.path.insert(0, "examples")
+manager = PluginManager(node, "examples/plugins")
+manager.load_plugins()
+manager.get_plugin("hello_plugin")  # Hello_pluginPlugin instance
 ```
 
 ### Accessing Node Services
@@ -379,6 +392,8 @@ sequenceDiagram
 | `__init__(node)` | Plugin instantiation | Store node reference, set up instance |
 | `initialize()` | After construction | Start services, subscribe to events |
 | `shutdown()` | Node stopping | Clean up resources, save state |
+
+The `Plugin` base class provides `__init__(node)` and empty `initialize()`/`shutdown()` methods, so a plugin only needs to override the hooks it uses.
 
 ## Best Practices
 

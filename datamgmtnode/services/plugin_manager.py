@@ -4,6 +4,22 @@ import logging
 logger = logging.getLogger(__name__)
 
 
+class Plugin:
+    """Base class for DataMgmt Node plugins.
+
+    Subclasses can override only the hooks they need; the defaults do nothing.
+    """
+
+    def __init__(self, node):
+        self.node = node
+
+    def initialize(self):
+        """Called after the plugin is constructed."""
+
+    def shutdown(self):
+        """Called when the node stops."""
+
+
 class PluginManager:
     def __init__(self, node, plugin_dir):
         self.node = node
