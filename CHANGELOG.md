@@ -11,6 +11,7 @@ No version has been tagged yet. The node currently provides:
 
 ### Added
 
+- Payloads are identified by a CIDv1 (raw, sha2-256) alongside the existing hex digest; `share_data` responses and compliance events include the `cid` (#42).
 - Kademlia DHT networking with peer persistence, health checks, peer exchange and re-bootstrap.
 - Fernet encryption of payloads before they enter the DHT, with PBKDF2-protected, versioned keys on disk.
 - Compliance-event hashes written to an EVM chain as transaction memos.
