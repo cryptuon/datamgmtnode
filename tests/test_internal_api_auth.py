@@ -1,12 +1,8 @@
-import os
-import sys
 from unittest.mock import Mock, patch
 
 import pytest
 import pytest_asyncio
 from aiohttp.test_utils import TestClient, TestServer
-
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'datamgmtnode'))
 
 from datamgmtnode.api.internal_api import InternalAPI
 

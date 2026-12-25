@@ -1,9 +1,5 @@
 import pytest
-import sys
-import os
 from unittest.mock import Mock
-
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'datamgmtnode'))
 
 from datamgmtnode.services.payment_processor import PaymentProcessor
 

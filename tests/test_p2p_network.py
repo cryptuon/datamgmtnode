@@ -1,5 +1,4 @@
 import pytest
-import sys
 import os
 import json
 import tempfile
@@ -8,8 +7,6 @@ import asyncio
 from contextlib import asynccontextmanager
 from kademlia.network import Server
 from unittest.mock import Mock, AsyncMock, patch, MagicMock
-
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'datamgmtnode'))
 
 from datamgmtnode.network.p2p_network import P2PNetwork, PeerInfo
 

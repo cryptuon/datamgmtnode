@@ -1,13 +1,8 @@
 import pytest
-import sys
-import os
 import time
 from unittest.mock import MagicMock, patch
 
 from aiohttp.test_utils import make_mocked_request
-
-# Add parent directory to path for imports
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'datamgmtnode'))
 
 from datamgmtnode.api.rate_limiter import (
     RateLimiter,

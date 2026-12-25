@@ -1,13 +1,9 @@
-import os
-import sys
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
 import aiohttp.web
 import pytest
 from aiohttp.test_utils import TestClient, TestServer
-
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'datamgmtnode'))
 
 from datamgmtnode.api.external_api import ExternalAPI
 
