@@ -12,10 +12,12 @@ logger = logging.getLogger(__name__)
 
 
 class InternalAPI:
-    """Internal API for node management operations (port 8080)."""
+    """Internal API for node management operations (default localhost:8080)."""
 
-    def __init__(self, node, trusted_proxies=()):
+    def __init__(self, node, trusted_proxies=(), host='localhost', port=8080):
         self.node = node
+        self.host = host
+        self.port = port
         self.runner = None
         self.rate_limiter = create_internal_rate_limiter(trusted_proxies=trusted_proxies)
 
@@ -32,9 +34,9 @@ class InternalAPI:
 
         self.runner = aiohttp.web.AppRunner(app)
         await self.runner.setup()
-        site = aiohttp.web.TCPSite(self.runner, 'localhost', 8080)
+        site = aiohttp.web.TCPSite(self.runner, self.host, self.port)
         await site.start()
-        logger.info("Internal API started on port 8080")
+        logger.info(f"Internal API started on {self.host}:{self.port}")
 
     async def stop(self):
         if self.runner:

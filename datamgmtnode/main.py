@@ -17,6 +17,14 @@ logger = logging.getLogger(__name__)
 SHUTDOWN_TIMEOUT = 30
 
 
+def _port_from_env(name, default):
+    raw = os.getenv(name, str(default))
+    try:
+        return int(raw)
+    except ValueError:
+        return raw
+
+
 def load_config():
     """Load configuration from environment variables."""
     load_dotenv()
@@ -41,6 +49,11 @@ def load_config():
         data_dir=os.getenv('DATA_DIR', './data'),
         api_key=os.getenv('API_KEY') or None,
         trusted_proxies=trusted_proxies,
+        internal_api_host=os.getenv('INTERNAL_API_HOST', 'localhost'),
+        internal_api_port=_port_from_env('INTERNAL_API_PORT', 8080),
+        external_api_host=os.getenv('EXTERNAL_API_HOST', '0.0.0.0'),
+        external_api_port=_port_from_env('EXTERNAL_API_PORT', 8081),
+        contracts_dir=os.getenv('CONTRACTS_DIR', './contracts'),
     )
 
 
@@ -116,8 +129,8 @@ async def run_server(config, enable_dashboard: bool = True):
     try:
         await node.start()
         logger.info("Node started successfully")
-        logger.info(f"  - Internal API: http://localhost:8080")
-        logger.info(f"  - External API: http://0.0.0.0:8081")
+        logger.info(f"  - Internal API: http://{config.internal_api_host}:{config.internal_api_port}")
+        logger.info(f"  - External API: http://{config.external_api_host}:{config.external_api_port}")
         if enable_dashboard:
             logger.info(f"  - Dashboard:    http://localhost:8082")
         logger.info(f"  - P2P Port:     {config.p2p_port}")

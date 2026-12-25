@@ -14,10 +14,12 @@ logger = logging.getLogger(__name__)
 
 
 class ExternalAPI:
-    """External API for data sharing operations (port 8081)."""
+    """External API for data sharing operations (default 0.0.0.0:8081)."""
 
-    def __init__(self, node, trusted_proxies=()):
+    def __init__(self, node, trusted_proxies=(), host='0.0.0.0', port=8081):
         self.node = node
+        self.host = host
+        self.port = port
         self.runner = None
         self.rate_limiter = create_external_rate_limiter(trusted_proxies=trusted_proxies)
 
@@ -34,9 +36,9 @@ class ExternalAPI:
 
         self.runner = aiohttp.web.AppRunner(app)
         await self.runner.setup()
-        site = aiohttp.web.TCPSite(self.runner, '0.0.0.0', 8081)
+        site = aiohttp.web.TCPSite(self.runner, self.host, self.port)
         await site.start()
-        logger.info("External API started on port 8081")
+        logger.info(f"External API started on {self.host}:{self.port}")
 
     async def stop(self):
         if self.runner:

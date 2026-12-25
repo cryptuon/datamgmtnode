@@ -119,6 +119,57 @@ class TestNodeConfigValidation:
             config = NodeConfig(**config_dict)
             assert config.validate() is True
 
+    def test_api_and_contracts_defaults(self):
+        config = NodeConfig(**self.get_valid_config())
+        assert config.internal_api_host == 'localhost'
+        assert config.internal_api_port == 8080
+        assert config.external_api_host == '0.0.0.0'
+        assert config.external_api_port == 8081
+        assert config.contracts_dir == './contracts'
+
+    @pytest.mark.parametrize('field', ['internal_api_port', 'external_api_port'])
+    @pytest.mark.parametrize('port', [0, 70000, '8080'])
+    def test_invalid_api_ports(self, field, port):
+        config = NodeConfig(**self.get_valid_config(**{field: port}))
+        with pytest.raises(ConfigurationError) as exc:
+            config.validate()
+        assert field in str(exc.value)
+
+    @pytest.mark.parametrize('field', ['internal_api_port', 'external_api_port'])
+    def test_valid_api_ports_and_contracts_dir(self, field):
+        config = NodeConfig(
+            **self.get_valid_config(
+                **{field: 65535, 'contracts_dir': '/srv/contracts'}
+            )
+        )
+        assert config.validate() is True
+        assert getattr(config, field) == 65535
+        assert config.contracts_dir == '/srv/contracts'
+
+    def test_load_config_reads_api_and_contracts_env(self, monkeypatch):
+        from datamgmtnode.main import load_config
+
+        monkeypatch.setenv('INTERNAL_API_HOST', '127.0.0.1')
+        monkeypatch.setenv('INTERNAL_API_PORT', '9000')
+        monkeypatch.setenv('EXTERNAL_API_HOST', '127.0.0.2')
+        monkeypatch.setenv('EXTERNAL_API_PORT', '9001')
+        monkeypatch.setenv('CONTRACTS_DIR', '/srv/contracts')
+        config = load_config()
+        assert config.internal_api_host == '127.0.0.1'
+        assert config.internal_api_port == 9000
+        assert config.external_api_host == '127.0.0.2'
+        assert config.external_api_port == 9001
+        assert config.contracts_dir == '/srv/contracts'
+
+    def test_load_config_invalid_api_port_fails_validation(self, monkeypatch):
+        from datamgmtnode.main import load_config
+
+        monkeypatch.setenv('INTERNAL_API_PORT', 'not-a-port')
+        config = load_config()
+        with pytest.raises(ConfigurationError) as exc:
+            config.validate()
+        assert 'internal_api_port' in str(exc.value)
+
     def test_missing_node_id(self):
         config_dict = self.get_valid_config(node_id='')
         config = NodeConfig(**config_dict)
