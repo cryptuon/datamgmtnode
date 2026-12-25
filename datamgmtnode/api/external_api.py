@@ -105,6 +105,8 @@ class ExternalAPI:
             return aiohttp.web.json_response({
                 'success': True,
                 'tx_hash': tx_hash,
+                'data_hash': self.node._hash_data(validated.data),
+                'cid': self.node._content_id(validated.data),
                 'recipient': validated.recipient
             }, status=201)
         except ValueError as e:

@@ -11,6 +11,7 @@ from datamgmtnode.services.data_manager import DataManager
 from datamgmtnode.services.token_manager import TokenManager
 from datamgmtnode.services.payment_processor import PaymentProcessor
 from datamgmtnode.services.compliance_manager import ComplianceManager
+from datamgmtnode.services.content_id import cid_for_bytes
 from datamgmtnode.services.authorisation import AuthorizationModule
 from datamgmtnode.services.plugin_manager import PluginManager
 from datamgmtnode.services.key_manager import KeyManager
@@ -313,6 +314,7 @@ class Node:
     
     async def share_data(self, data, recipient, payment_token=None, payment_amount=None):
         data_hash = self._hash_data(data)
+        cid = self._content_id(data)
 
         if not self.authorization_module.authorize_transfer(data_hash, self.config.node_signature, self.config.node_id):
             raise ValueError("Unauthorized data transfer")
@@ -353,6 +355,7 @@ class Node:
 
         event_data = {
             'data_hash': data_hash,
+            'cid': cid,
             'recipient': recipient,
             'payment_tx_hash': tx_hash if payment_token else None,
             'timestamp': int(time.time())
@@ -364,6 +367,7 @@ class Node:
             type=EventType.DATA_SHARED,
             data={
                 'data_hash': data_hash,
+                'cid': cid,
                 'recipient': recipient,
                 'compliance_tx_hash': compliance_tx_hash,
                 'timestamp': int(time.time())
@@ -405,8 +409,14 @@ class Node:
             except Exception as e:
                 logger.error(f"Status update error: {e}")
 
+    def _data_bytes(self, data):
+        return bytes(data) if isinstance(data, (bytes, bytearray)) else str(data).encode()
+
     def _hash_data(self, data):
-        return hashlib.sha256(str(data).encode()).hexdigest()
+        return hashlib.sha256(self._data_bytes(data)).hexdigest()
+
+    def _content_id(self, data):
+        return cid_for_bytes(self._data_bytes(data))
 
     def encrypt_data(self, data):
         return self.cipher_suite.encrypt(str(data).encode()).decode()
