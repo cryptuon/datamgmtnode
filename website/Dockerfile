@@ -4,7 +4,7 @@
 # =============================================================================
 
 # Stage 1: Build the Astro website
-FROM node:22-alpine AS website-builder
+FROM node:26-alpine AS website-builder
 
 WORKDIR /website
 
@@ -15,7 +15,7 @@ COPY . .
 RUN npm run build
 
 # Stage 2: Build Python dependencies
-FROM python:3.12-slim AS python-builder
+FROM python:3.15-slim AS python-builder
 
 WORKDIR /app
 
@@ -36,7 +36,7 @@ RUN poetry export -f requirements.txt --without-hashes -o requirements.txt \
     && pip install --no-cache-dir --prefix=/install -r requirements.txt
 
 # Stage 3: Final runtime image
-FROM python:3.12-slim
+FROM python:3.15-slim
 
 # Install runtime dependencies
 RUN apt-get update && apt-get install -y --no-install-recommends \

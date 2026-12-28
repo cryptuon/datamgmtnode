@@ -4,7 +4,7 @@
 # =============================================================================
 
 # Stage 1: Build the Astro website
-FROM node:22-alpine AS website-builder
+FROM node:26-alpine AS website-builder
 
 WORKDIR /website
 COPY website/package*.json ./
@@ -15,7 +15,7 @@ RUN npm run build
 
 
 # Stage 2: Python runtime with website
-FROM python:3.11-slim
+FROM python:3.15-slim
 
 # Install system dependencies
 RUN apt-get update && apt-get install -y --no-install-recommends \
