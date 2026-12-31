@@ -77,6 +77,15 @@ class NodeConfig:
         elif not self.blockchain_url.startswith(('http://', 'https://', 'ws://', 'wss://')):
             errors.append("blockchain_url must start with http://, https://, ws://, or wss://")
 
+        # Validate private key: 32-byte hex, with or without 0x. Never log the value.
+        if self.private_key:
+            key_hex = self.private_key[2:] if self.private_key.startswith(('0x', '0X')) else self.private_key
+            if not re.fullmatch(r'[0-9a-fA-F]{64}', key_hex):
+                errors.append(
+                    "private_key must be a 32-byte hex string "
+                    "(64 hex characters, with or without 0x)"
+                )
+
         # Validate native token address
         if self.native_token_address and not self.ETH_ADDRESS_PATTERN.match(self.native_token_address):
             errors.append(f"Invalid native_token_address format: {self.native_token_address}")
@@ -112,11 +121,18 @@ class NodeConfig:
                 except OSError as e:
                     errors.append(f"Cannot create sqlite_db_path directory '{sqlite_dir}': {e}")
 
-        # Validate initial_peers format
+        # Validate initial_peers: Kademlia peers are UDP host:port pairs.
+        # Accept a legacy http(s):// prefix for compatibility, but a port is
+        # always required — a URL without one is silently dropped downstream.
         if self.initial_peers:
             for peer in self.initial_peers:
-                if not peer.startswith(('http://', 'https://')):
-                    errors.append(f"Invalid peer URL: {peer}. Must start with http:// or https://")
+                clean = re.sub(r'^https?://', '', peer)
+                host, sep, port = clean.rpartition(':')
+                if not sep or not host or not port.isdigit() or not (1 <= int(port) <= 65535):
+                    errors.append(
+                        f"Invalid peer address: {peer}. Expected host:port "
+                        f"(e.g. 127.0.0.1:8001)"
+                    )
 
         # Validate trusted proxies format
         for proxy in self.trusted_proxies:
