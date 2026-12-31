@@ -10,6 +10,10 @@ from unittest.mock import Mock, AsyncMock, patch, MagicMock
 
 from datamgmtnode.network.p2p_network import P2PNetwork, PeerInfo
 
+from cryptography.fernet import Fernet
+from datamgmtnode.api.validation import MAX_DATA_SIZE
+from datamgmtnode.services.node import Node
+
 
 @asynccontextmanager
 async def loopback_network(node):
@@ -21,6 +25,28 @@ async def loopback_network(node):
             yield network, network.server.transport.get_extra_info('sockname')
         finally:
             await network.stop()
+
+
+@pytest.mark.asyncio
+async def test_share_at_dht_limit(tmp_path):
+    node = Node.__new__(Node)
+    node.config = Mock(node_id="😀" * 100)  # Longest JSON-escaped node ID
+    node.cipher_suite = Fernet(Fernet.generate_key())
+    sender = P2PNetwork(node, 0, data_dir=tmp_path)
+    receiver = P2PNetwork(node, 0, data_dir=tmp_path)
+    sender.server, receiver.server = Server(), Server()
+    try:
+        await sender.server.listen(0, interface="127.0.0.1")
+        await receiver.server.listen(0, interface="127.0.0.1")
+        await sender.server.bootstrap([receiver.server.transport.get_extra_info("sockname")])
+        for size in (MAX_DATA_SIZE - 1, MAX_DATA_SIZE):
+            data = "x" * size
+            digest = node._hash_data(data)
+            await sender.send_data(digest, data)
+            assert await receiver.get_data(digest) == data
+    finally:
+        sender.server.stop()
+        receiver.server.stop()
 
 
 class TestPeerInfo:

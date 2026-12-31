@@ -15,7 +15,7 @@ from datamgmtnode.services.content_id import cid_for_bytes
 from datamgmtnode.services.authorisation import AuthorizationModule
 from datamgmtnode.services.plugin_manager import PluginManager
 from datamgmtnode.services.key_manager import KeyManager
-from datamgmtnode.network.p2p_network import P2PNetwork
+from datamgmtnode.network.p2p_network import MAX_DATA_SIZE, MAX_NODE_ID_LENGTH, P2PNetwork
 from datamgmtnode.api.internal_api import InternalAPI
 from datamgmtnode.api.external_api import ExternalAPI
 from datamgmtnode.api.dashboard_api import DashboardAPI
@@ -90,8 +90,8 @@ class NodeConfig:
         # Validate node_id
         if not self.node_id or not isinstance(self.node_id, str):
             errors.append("node_id is required and must be a string")
-        elif len(self.node_id) > 100:
-            errors.append("node_id must be 100 characters or less")
+        elif len(self.node_id) > MAX_NODE_ID_LENGTH:
+            errors.append(f"node_id must be {MAX_NODE_ID_LENGTH} characters or less")
         elif self.node_id == 'node1':
             logger.warning("NODE_ID is set to the default 'node1'. Choose a unique ID for this node.")
 
@@ -313,6 +313,9 @@ class Node:
         return self.config.native_token_address
     
     async def share_data(self, data, recipient, payment_token=None, payment_amount=None):
+        if len(str(data).encode("utf-8")) > MAX_DATA_SIZE:
+            raise ValueError(f"data exceeds maximum size of {MAX_DATA_SIZE} bytes")
+
         data_hash = self._hash_data(data)
         cid = self._content_id(data)
 

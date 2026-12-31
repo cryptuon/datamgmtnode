@@ -107,7 +107,7 @@ class DashboardAPI:
         except ValidationError as e:
             return aiohttp.web.json_response(
                 {'error': e.message, 'field': e.field},
-                status=422
+                status=e.status
             )
         except aiohttp.web.HTTPException:
             raise
@@ -284,6 +284,8 @@ class DashboardAPI:
         """Share encrypted data with a recipient."""
         try:
             data = await request.json()
+        except aiohttp.web.HTTPRequestEntityTooLarge:
+            raise ValidationError("Request body too large", status=413)
         except Exception:
             raise ValidationError("Invalid JSON body")
 
